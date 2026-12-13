@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MKS-70 Tone Programmer</title>
+  <link rel="stylesheet" href="./panel.css?v=7">
+  <link rel="stylesheet" href="./rack.css?v=7">
+  <script type="module" src="./panel.mjs?v=8"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="model"><span class="rack-model">Roland MKS-70</span><span class="rack-firmware">Vecoven 3.x</span></p>
+        <h1 id="panel-title">Tone Programmer</h1>
+        <nav id="test-panel-links" aria-label="Test panels"><a class="bench-link" href="./?engine=shared">Shared-engine full panel</a><a class="bench-link" href="./cutoff/">Cutoff test</a></nav>
+      </div>
+      <button id="connect" class="primary">Enable Web MIDI</button>
+    </header>
+    <section class="connection" aria-label="MIDI setup">
+      <label>MIDI output<select id="midi-out"><option value="">Select interface output</option></select></label>
+      <label>MIDI input <small>optional</small><select id="midi-in"><option value="">No feedback</option></select></label>
+      <label>Control channel<select id="channel"></select></label>
+      <label>Edit mode<select id="mode"><option value="direct">Direct test</option><option value="pickup">Pickup / relative</option></select></label>
+      <p id="status" role="status">Enable MIDI to find your interface. Panel controls can be moved offline.</p>
+    </section>
+
+    <div class="workbench">
+      <div id="controls" aria-label="Tone controls"></div>
+      <aside>
+        <section class="display" aria-label="Edit display">
+          <div id="panel-indicators" hidden aria-hidden="true"><span><i id="led-a"></i>A</span><span><i id="led-b"></i>B</span><i id="led-activity"></i></div>
+          <div class="display-top"><span id="display-target">TONE A</span><span id="display-state">PANEL</span></div>
+          <h2 id="display-parameter">Filter · Cutoff</h2>
+          <div id="display-values"></div>
+          <div id="display-tracks" aria-hidden="true"></div>
+          <p id="track-key" hidden><span><i aria-hidden="true"></i> Panel</span><span><i aria-hidden="true"></i> Tone</span></p>
+          <p id="display-hint"></p>
+          <p id="display-names" hidden></p>
+        </section>
+        <fieldset id="target">
+          <legend>Edit target</legend>
+          <label><input type="radio" name="target" value="1" checked><span>A</span></label>
+          <label><input type="radio" name="target" value="2"><span>B</span></label>
+          <label><input type="radio" name="target" value="both"><span>Both</span></label>
+        </fieldset>
+        <div class="panel-actions">
+          <button type="button" class="manual" id="manual" disabled>MANUAL <span>Apply 44 settings</span></button>
+          <button type="button" class="manual" id="init" disabled>INIT <span>Reset and apply</span></button>
+        </div>
+        <p id="manual-help">Select a MIDI output to send the panel.</p>
+        <div class="test-note">
+          <label for="note-channel">Note channel</label>
+          <select id="note-channel"></select>
+          <button id="test-note" aria-label="Hold test note C4" aria-pressed="false" disabled>Hold C4</button>
+        </div>
+        <fieldset id="recall-controls" class="recall" disabled>
+          <legend>Patch and Tone recall</legend>
+          <label>Patch memory<select id="patch-memory"><option value="internal">Internal</option><option value="cartridge">Cartridge</option></select></label>
+          <label>Patch slot<select id="patch-slot"></select></label>
+          <button id="recall-patch">Recall Patch</button>
+          <div class="patch-name-controls">
+            <p id="patch-name-status">Select a MIDI input to receive names from the rack.</p>
+            <button id="clear-patch-names" type="button" disabled>Clear names</button>
+          </div>
+          <label>Tone number<select id="tone-number"></select></label>
+          <div class="recall-row">
+            <button id="load-tone-a">Load Tone A</button>
+            <button id="load-tone-b">Load Tone B</button>
+          </div>
+          <p>Patch uses Program Change. Tone load uses SysEx.</p>
+        </fieldset>
+      </aside>
+    </div>
+    <details id="controller-input" hidden>
+      <summary>Launch Control input</summary>
+      <div class="controller-settings">
+        <label>Controller MIDI input<select id="controller-in"><option value="">None</option></select></label>
+        <label>Controller CC channel<select id="controller-channel"></select></label>
+        <label>Encoder behaviour<select id="controller-behaviour"><option value="absolute">Absolute</option><option value="relative">Relative (Novation)</option></select></label>
+        <button id="controller-rearm" type="button">Re-arm knobs</button>
+      </div>
+      <p id="controller-status">Select the Launch Control input to enable the mapping.</p>
+      <p id="controller-activity" hidden></p>
+      <table class="controller-table">
+        <thead><tr><th scope="col">Knob</th><th scope="col">CC</th><th scope="col">Parameter</th></tr></thead>
+        <tbody id="controller-map"></tbody>
+      </table>
+      <table class="controller-table">
+        <thead><tr><th scope="col">Pad</th><th scope="col">MIDI note</th><th scope="col">Tap action</th></tr></thead>
+        <tbody id="controller-pads"></tbody>
+      </table>
+    </details>
+    <div id="brightness-settings" hidden><label for="led-brightness">LED brightness</label><input id="led-brightness" type="range" min="0" max="100" value="75"></div>
+    <section class="monitor" aria-labelledby="log-title">
+      <div class="monitor-head"><h2 id="log-title">MIDI log</h2><button id="clear-log">Clear</button></div>
+      <pre id="log" tabindex="0" aria-label="MIDI message log"></pre>
+    </section>
+    <details>
+      <summary>Testing notes</summary>
+      <p><b>Direct test</b> sends the panel value immediately. In Both mode it sends the same value to A and B. Select <b>Pickup / relative</b> to wait for alignment on one Tone or apply the same delta to two known values in Both mode.</p>
+      <p>Set <b>Note channel</b> to a channel that plays the current Patch on the rack. Click <b>Hold C4</b>, sweep the controls, then click <b>Release C4</b>.</p>
+      <p>Enable <b>Patch Program Change</b> receive for Patch recall. For Tone loads, enable <b>System Exclusive</b> and <b>SysEx IPR</b> receive. Verify the displayed Tone number and sound on the rack after a SysEx load.</p>
+      <p>Match the rack’s MIDI Control Channel and set Compatibility to Off. Enable System Exclusive and SysEx IPR receive. For feedback, enable IPR and APR send, connect the rack’s MIDI OUT and recall a Patch. MANUAL sends Tone edits to one target. Use a test Patch and audition edits from the rack or a separate MIDI source.</p>
+    </details>
+  </main>
+</body>
+</html>

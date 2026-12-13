@@ -1,0 +1,50 @@
+main { max-width: 780px; }
+header { display: block; position: relative; }
+header a { display: inline-block; margin-bottom: 10px; color: var(--green); }
+header button { position: absolute; bottom: 22px; right: 0; }
+.cutoff-panel {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  margin-top: 20px;
+}
+.cutoff-fader {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  gap: 8px;
+  padding: 12px 5px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  font-weight: 650;
+}
+.cutoff-fader input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  accent-color: var(--green);
+  height: 152px;
+  width: 24px;
+  margin: 0;
+}
+.cutoff-fader output { color: var(--green); font: 1rem ui-monospace, monospace; }
+.edit-controls { display: grid; gap: 8px; align-content: start; }
+.display { display: grid; gap: 8px; min-height: 119px; }
+.display-top { border-bottom: 1px solid #635539; padding-bottom: 4px; }
+.tone-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) 85px; align-items: center; gap: 8px; }
+.tone-row[hidden] { display: none; }
+.tone-value { text-align: right; font-size: .78rem; }
+.track { margin: 2px 5px; }
+.marker { height: 9px; width: 9px; top: 1px; }
+#display-hint { margin: 0; }
+.legend { color: var(--dim); font-size: .78rem; }
+#test-note { justify-self: start; }
+#test-note[aria-pressed=true] { background: var(--amber); color: #211b10; }
+.bench { margin-top: 16px; }
+.bench-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (max-width: 520px) {
+  header button { position: static; margin-top: 12px; }
+  .cutoff-panel { gap: 8px; grid-template-columns: 54px minmax(0, 1fr); }
+  .tone-row { grid-template-columns: 10px minmax(0, 1fr) 72px; gap: 4px; }
+}

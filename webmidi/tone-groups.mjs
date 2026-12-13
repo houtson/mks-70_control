@@ -1,0 +1,65 @@
+// Generated from src/panel_controls.def by shared/generate-controls.mjs.
+export const groups = [
+  ["DCO 1", [
+    {"address":11,"label":"Range","initial":32,"type":"selector","options":[{"label":"16′","value":0},{"label":"8′","value":32},{"label":"4′","value":64},{"label":"2′","value":96}]},
+    {"address":12,"label":"Waveform","initial":32,"type":"selector","options":[{"label":"Noise","value":0},{"label":"Saw","value":32},{"label":"Pulse","value":64},{"label":"Square","value":96}]},
+    {"address":13,"label":"Coarse tune","initial":64,"type":"pot"},
+    {"address":14,"label":"LFO depth","initial":0,"type":"pot"},
+    {"address":15,"label":"Envelope depth","initial":0,"type":"pot"},
+  ]],
+  ["DCO 2", [
+    {"address":16,"label":"Range","initial":32,"type":"selector","options":[{"label":"16′","value":0},{"label":"8′","value":32},{"label":"4′","value":64},{"label":"2′","value":96}]},
+    {"address":17,"label":"Waveform","initial":32,"type":"selector","options":[{"label":"Noise","value":0},{"label":"Saw","value":32},{"label":"Pulse","value":64},{"label":"Square","value":96}]},
+    {"address":19,"label":"Coarse tune","initial":64,"type":"pot"},
+    {"address":20,"label":"Fine tune","initial":64,"type":"pot"},
+    {"address":21,"label":"LFO depth","initial":0,"type":"pot"},
+    {"address":22,"label":"Envelope depth","initial":0,"type":"pot"},
+    {"address":18,"label":"Cross-mod","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"Sync 1","value":32},{"label":"Sync 2","value":64},{"label":"X-Mod","value":96}]},
+  ]],
+  ["Mixer", [
+    {"address":28,"label":"DCO 1 level","initial":100,"type":"fader"},
+    {"address":29,"label":"DCO 2 level","initial":70,"type":"fader"},
+    {"address":30,"label":"Envelope depth","initial":0,"type":"pot"},
+    {"address":31,"label":"Dynamics","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+    {"address":32,"label":"Envelope mode","initial":96,"type":"selector","options":[{"label":"ENV 2 −","value":0},{"label":"ENV 2 +","value":32},{"label":"ENV 1 −","value":64},{"label":"ENV 1 +","value":96}]},
+  ]],
+  ["Filter", [
+    {"address":34,"label":"Cutoff","initial":96,"type":"fader"},
+    {"address":35,"label":"Resonance","initial":0,"type":"fader"},
+    {"address":36,"label":"LFO depth","initial":0,"type":"pot"},
+    {"address":37,"label":"Envelope depth","initial":0,"type":"pot"},
+    {"address":38,"label":"Key follow","initial":0,"type":"pot"},
+    {"address":33,"label":"HPF step","initial":0,"type":"selector","options":[{"label":"0","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+    {"address":39,"label":"Dynamics","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+    {"address":40,"label":"Envelope mode","initial":96,"type":"selector","options":[{"label":"ENV 2 −","value":0},{"label":"ENV 2 +","value":32},{"label":"ENV 1 −","value":64},{"label":"ENV 1 +","value":96}]},
+  ]],
+  ["VCA & chorus", [
+    {"address":41,"label":"VCA level","initial":100,"type":"fader"},
+    {"address":58,"label":"VCA mode","initial":64,"type":"selector","options":[{"label":"Gate","value":0},{"label":"ENV 2","value":64}]},
+    {"address":42,"label":"VCA dynamics","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+    {"address":43,"label":"Chorus","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64}]},
+  ]],
+  ["Shared DCO", [
+    {"address":26,"label":"Dynamics","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+    {"address":27,"label":"Envelope mode","initial":96,"type":"selector","options":[{"label":"ENV 2 −","value":0},{"label":"ENV 2 +","value":32},{"label":"ENV 1 −","value":64},{"label":"ENV 1 +","value":96}]},
+  ]],
+  ["LFO", [
+    {"address":44,"label":"Waveform","initial":64,"type":"selector","options":[{"label":"Random","value":0},{"label":"Square","value":32},{"label":"Triangle","value":64}]},
+    {"address":46,"label":"Rate","initial":45,"type":"pot"},
+    {"address":45,"label":"Delay","initial":0,"type":"pot"},
+  ]],
+  ["Envelope 1", [
+    {"address":47,"label":"Attack","initial":0,"type":"fader"},
+    {"address":48,"label":"Decay","initial":40,"type":"fader"},
+    {"address":49,"label":"Sustain","initial":100,"type":"fader"},
+    {"address":50,"label":"Release","initial":30,"type":"fader"},
+    {"address":51,"label":"Key follow","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+  ]],
+  ["Envelope 2", [
+    {"address":52,"label":"Attack","initial":0,"type":"fader"},
+    {"address":53,"label":"Decay","initial":40,"type":"fader"},
+    {"address":54,"label":"Sustain","initial":100,"type":"fader"},
+    {"address":55,"label":"Release","initial":30,"type":"fader"},
+    {"address":56,"label":"Key follow","initial":0,"type":"selector","options":[{"label":"Off","value":0},{"label":"1","value":32},{"label":"2","value":64},{"label":"3","value":96}]},
+  ]],
+];

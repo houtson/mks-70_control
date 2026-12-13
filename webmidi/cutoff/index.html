@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MKS-70 Cutoff Test</title>
+  <link rel="stylesheet" href="../panel.css">
+  <link rel="stylesheet" href="./cutoff.css">
+  <script type="module" src="./cutoff.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <a href="../">Full Tone Programmer</a>
+        <h1>Filter cutoff test</h1>
+      </div>
+      <button id="connect" class="primary" disabled>Enable Web MIDI</button>
+    </header>
+    <section class="connection" aria-label="MIDI setup">
+      <label>MIDI output<select id="midi-out"><option value="">Select interface output</option></select></label>
+      <label>MIDI input <small>for feedback</small><select id="midi-in"><option value="">No feedback</option></select></label>
+      <label>Control channel<select id="channel"></select></label>
+      <label>Test note channel<select id="note-channel"></select></label>
+      <p id="status" role="status">Loading the shared controller engine…</p>
+    </section>
+
+    <section class="cutoff-panel" aria-label="Filter cutoff and pickup">
+      <div class="cutoff-fader">
+        <label for="cutoff">Cutoff</label>
+        <input id="cutoff" type="range" min="0" max="127" value="64" disabled>
+        <output id="fader-value" for="cutoff">64</output>
+      </div>
+      <div class="edit-controls">
+        <fieldset id="target" disabled>
+          <legend>Edit target</legend>
+          <label><input type="radio" name="target" value="1" checked><span>A</span></label>
+          <label><input type="radio" name="target" value="2"><span>B</span></label>
+          <label><input type="radio" name="target" value="3"><span>Both</span></label>
+        </fieldset>
+        <section class="display" aria-label="Pickup display">
+          <div class="display-top"><span id="display-target">TONE A</span><span id="display-state">WAITING</span></div>
+          <div class="tone-row" id="tone-a">
+            <span>A</span><span class="track" aria-hidden="true"><i class="marker panel"></i><i class="marker tone"></i></span>
+            <span class="tone-value"></span>
+          </div>
+          <div class="tone-row" id="tone-b" hidden>
+            <span>B</span><span class="track" aria-hidden="true"><i class="marker panel"></i><i class="marker tone"></i></span>
+            <span class="tone-value"></span>
+          </div>
+          <p id="display-hint"></p>
+        </section>
+        <p class="legend">○ Fader position &nbsp; ◆ Tone cutoff</p>
+        <button id="test-note" aria-pressed="false" disabled>Hold C4</button>
+      </div>
+    </section>
+
+    <details class="bench">
+      <summary>Test without MIDI feedback</summary>
+      <p>Set the fader, then send its value to A or B to establish a starting point. This changes that Tone’s cutoff on the rack. To try Both, send two different values first.</p>
+      <div class="bench-actions">
+        <button id="seed-a" disabled>Send fader to A</button>
+        <button id="seed-b" disabled>Send fader to B</button>
+      </div>
+    </details>
+
+    <section class="monitor" aria-labelledby="log-title">
+      <div class="monitor-head"><h2 id="log-title">MIDI log</h2><button id="clear-log">Clear</button></div>
+      <pre id="log" tabindex="0" aria-label="MIDI message log"></pre>
+    </section>
+  </main>
+</body>
+</html>
