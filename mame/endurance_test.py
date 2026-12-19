@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare exact r4 versus stock 3.24 with a repeatable raw-wire MIDI endurance fixture."""
+"""Compare saved echo applications versus stock 3.24 with a repeatable raw-wire MIDI endurance fixture."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 from functional_test import (HERE, TONES, PATCHES, bld, ipr, pc, vlq, require,
-    load_test_rom, parse, sysex_frames, decode, DISPLAY_PREFIX, ROLAND_PREFIX)
+    load_test_rom, private_frames, R4D, R4D_HASH, digest, image, parse_update, crc, parse, sysex_frames, decode, DISPLAY_PREFIX, ROLAND_PREFIX)
 
 
 def wire_fixture(seconds, running_flood=False):
@@ -98,13 +98,20 @@ def exact_wire_file(path,events):
                      struct.pack(">I",len(track))+track)
 
 
-def run(mode, seconds, exe, running_flood=False):
-    scheduler="r4" if mode=="echo" else "r3"
-    rom=load_test_rom(mode,scheduler)
-    capacity=335 if mode=="echo" else 384
+def run(mode, seconds, exe, running_flood=False, revision="r4", logdir=None):
+    scheduler=revision if mode=="echo" else "r3"
+    if scheduler == "r4D":
+        data = R4D.read_bytes()
+        require(digest(data) == R4D_HASH, "unexpected r4D package")
+        rom = image(parse_update(data))
+        require(crc(rom) == 0, "r4D CRC")
+        capacity = 323
+    else:
+        rom=load_test_rom(mode,scheduler)
+        capacity=335 if mode=="echo" else 384
     events,notes,edits,pedal=wire_fixture(seconds,running_flood)
     finish=seconds+14
-    logdir=HERE/"local"
+    logdir=logdir or HERE/"local"
     logdir.mkdir(exist_ok=True)
     suffix="-running-flood" if running_flood else ""
     log=logdir/f"endurance-{scheduler if mode=='echo' else mode}-{seconds}s{suffix}.log"
@@ -114,6 +121,9 @@ def run(mode, seconds, exe, running_flood=False):
         exact_wire_file(tmp/"input.mid",events)
         env=dict(os.environ,SDL_VIDEODRIVER="dummy",MKS70_FUNCTIONAL_ROM=str(tmp/"app.bin"),
                  MKS70_CAPACITY=str(capacity),MKS70_FINISH=str(finish))
+        if scheduler in ("r7","r8") and running_flood:
+            from display_echo import note_scan_code
+            env.update(MKS70_CLAIM_TRACE="1", MKS70_CLAIM_PC=f"{note_scan_code()[1]['dispatch']-2:x}")
         cmd=[str(exe),"mks70","-bios","v108","-rompath",str(HERE),
              "-noreadconfig","-cfg_directory",str(tmp/"cfg"),
              "-nvram_directory",str(tmp/"nvram"),"-video","none","-sound","none",
@@ -167,10 +177,13 @@ def run(mode, seconds, exe, running_flood=False):
     require(len(checkpoints)==cycles and all(row[1:4]==["0","00","00"] for row in checkpoints),
             "note/pedal recovery checkpoint failed")
     tx=[(float(t),int(v,16)) for t,a,v in parse(lines,"TX")]
-    frames=sysex_frames(tx)
+    frames=sysex_frames(tx,priority=scheduler=="r8")
     native=[f.data for f in frames if f.data.startswith(ROLAND_PREFIX)]
-    display=[f for f in frames if f.data.startswith(DISPLAY_PREFIX)]
-    require(len(frames)==len(native)+len(display),"unexpected SysEx type")
+    display,diag=private_frames(frames, scheduler=="r4D")
+    if scheduler in ("selector", "r5", "r6", "r7", "r8", "scan"):
+        from module_route import check_routed
+        check_routed(tx, priority=scheduler=="r8")
+    require(len(frames)==len(native)+len(display)+len(diag),"unexpected SysEx type")
     if mode=="echo":
         obs={float(t):bytes.fromhex(v) for t,v in parse(lines,"TX_SCREEN")}
         previous=None
@@ -189,21 +202,24 @@ def run(mode, seconds, exe, running_flood=False):
     # Compare all other transmitted bytes too, retaining realtime bytes
     # even if interleaved with a private frame. No assumptions about the
     # interpretation of native non-SysEx traffic on this incomplete driver.
-    return native, rt, without_display(tx,display)
+    return native, rt, without_display(tx,[f for f in frames if f.data.startswith(DISPLAY_PREFIX)],
+                                       priority=scheduler=="r8")
 
 
-def without_display(tx,display):
+def without_display(tx,display,*,priority=False):
+    from module_route import separate_priority
+    keep = separate_priority(tx)[1] if priority else set()
     result=bytearray()
     j=0
     for when,value in tx:
         while j<len(display) and when>display[j].end:
             j+=1
-        if j==len(display) or when<display[j].start or value>=0xf8:
+        if j==len(display) or when<display[j].start or value>=0xf8 or when in keep:
             result.append(value)
     return bytes(result)
 
 
-def analyse_voice_output(lines):
+def analyse_voice_output(lines, *, priority=False):
     """Decode native board selectors and voice gate commands.
 
     ROM $d3cd/$d4f7 selects F1/F9 and sends C0+slot (note on) or
@@ -212,13 +228,21 @@ def analyse_voice_output(lines):
     Compare per-cycle note semantics independent of slot allocation.
     """
     tx=[(float(t),int(v,16)) for t,a,v in parse(lines,"TX")]
-    frames=sysex_frames(tx)
+    from module_route import separate_priority
+    serial, keep = separate_priority(tx) if priority else (tx, set())
+    frames=sysex_frames(serial)
     seq=[]; j=0
     for t,v in tx:
         while j<len(frames) and t>frames[j].end:
             j+=1
-        if j==len(frames) or t<frames[j].start:
+        if j==len(frames) or t<frames[j].start or (t in keep and v!=0xf5):
             seq.append((t,v))
+    # Remove only the internal F5 immediately preceding a private
+    # frame. Keep every native F5, including those before Roland SysEx.
+    private_starts={f.start for f in frames if f.data.startswith(DISPLAY_PREFIX)}
+    private_selectors={tx[i-1][0] for i,(t,_) in enumerate(tx)
+                       if i and t in private_starts and tx[i-1][1]==0xf5}
+    seq=[(t,v) for t,v in seq if t not in private_selectors]
     semantic=Counter()
     selectors=Counter()
     active={}
@@ -251,9 +275,10 @@ def analyse_voice_output(lines):
     return semantic,bytes(other),selectors
 
 
-def compare_voice_logs(logs):
-    a,b=[analyse_voice_output(p.read_text().splitlines()) for p in logs]
-    for name,result in zip(("vecoven","r4"),(a,b)):
+def compare_voice_logs(logs, revision="r4"):
+    a,b=[analyse_voice_output(p.read_text().splitlines(), priority=i==1 and revision=="r8")
+         for i,p in enumerate(logs)]
+    for name,result in zip(("vecoven",revision),(a,b)):
         on=sum(n for k,n in result[0].items() if k[2]==0xc0)
         off=sum(n for k,n in result[0].items() if k[2]==0xd0)
         print(f"VOICE {name}: {on:,} starts, {off:,} releases, "
@@ -261,7 +286,7 @@ def compare_voice_logs(logs):
     require(a[1]==b[1],"other non-SysEx, non-voice, non-selector bytes differ")
     if a[0]!=b[0]:
         print(f"QUALIFIED: voice gate semantics differ: original-only {sum((a[0]-b[0]).values())}, "
-              f"r4-only {sum((b[0]-a[0]).values())}; "
+              f"{revision}-only {sum((b[0]-a[0]).values())}; "
               "timing-dependent native coalescing; not proof of acoustic equivalence.",flush=True)
         return False
     print("PASS: per-cycle board/pitch/velocity/gate counts and other native commands match; "
@@ -273,22 +298,24 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds",type=int,default=60,help="10-second blocks, 1800 = 30 minutes emulated")
     p.add_argument("--mame-bin",type=Path,default=HERE/"local/mame-mks70")
+    p.add_argument("--revision", choices=("r4","r4D","selector","r5","r6","r7","r8","scan"), default="r4")
     p.add_argument("--parallel",action="store_true")
+    p.add_argument("--log-dir",type=Path,default=HERE/"local")
     p.add_argument("--running-flood",action="store_true",help="add a saturated running-status burst after pending edits")
     a=p.parse_args()
     require(a.seconds>=10 and a.seconds%10==0,"duration must be a positive multiple of 10")
     if a.parallel:
         with ThreadPoolExecutor(max_workers=2) as pool:
-            results=list(pool.map(lambda m:run(m,a.seconds,a.mame_bin.resolve(),a.running_flood),("vecoven","echo")))
+            results=list(pool.map(lambda m:run(m,a.seconds,a.mame_bin.resolve(),a.running_flood,a.revision,a.log_dir),("vecoven","echo")))
     else:
-        results=[run(m,a.seconds,a.mame_bin.resolve(),a.running_flood) for m in ("vecoven","echo")]
+        results=[run(m,a.seconds,a.mame_bin.resolve(),a.running_flood,a.revision,a.log_dir) for m in ("vecoven","echo")]
     require(results[0][:2]==results[1][:2],"native SysEx or realtime handling differs")
     print(f"PASS: {len(results[0][0])} native SysEx frames and realtime-handler results identical over {a.seconds}s of mixed MIDI traffic.",flush=True)
     print(f"Native SCI byte-for-byte match: {results[0][2]==results[1][2]} "
           f"({len(results[0][2]):,}/{len(results[1][2]):,} bytes)",flush=True)
     suffix="-running-flood" if a.running_flood else ""
-    logs=[HERE/"local"/f"endurance-{name}-{a.seconds}s{suffix}.log" for name in ("vecoven","r4")]
-    return 0 if compare_voice_logs(logs) else 2
+    logs=[a.log_dir/f"endurance-{name}-{a.seconds}s{suffix}.log" for name in ("vecoven",a.revision)]
+    return 0 if compare_voice_logs(logs,a.revision) else 2
 
 if __name__=="__main__":
     raise SystemExit(main())

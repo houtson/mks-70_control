@@ -1,9 +1,15 @@
 # MKS-70 display output research
 
+See the [r8 rack procedure](12-r8-rack-test.md) for the application upload, recovery and two separate live tests. **R8 is a potential candidate.** Both tests passed and Paul reported no hanging notes or noticeable delays. See the [firmware handover for future Vecoven releases](13-r8-firmware-handover.md).
+
 **Started:** 19 December 2026  
 **Purpose:** Maintain a living reference for the original rack display, its remote MIDI representation and the eventual standalone controller display. Record real observations separately from emulator evidence and hypotheses.
 
+**Current finding, 19 December.** The owner installed r8. All 24 stage 1 displays matched the routed emulator output. Stage 2 preserved all five display messages during overlapping note traffic. See sections 18–19 and the [r8 latency investigation](11-r8-display-preemption.md). Earlier sections preserve the investigation history. The routed r6 experiment is on hold following a note-release regression.
+
 ## 1. Hardware baseline
+
+This table records the initial r4 installation. The current candidate is r8.
 
 | Item | Configuration |
 | --- | --- |
@@ -293,3 +299,172 @@ The latter sets `$1376=4` and the native cookie in **emulated RAM** to select th
 Metadata logs demonstrate `$1282` changes with screen type and `$1283` appears to describe a parameter/context index. In this example `$1283` retains the previous parameter code on returning to the Patch screen, so it must be interpreted with the screen type. The displayed parameter number 52, IPR address `$22` and metadata code `$1E` are distinct; do not assume the latter is the SysEx parameter address. Other metadata bytes differed by mode: e.g. enhanced `$1284–$1285` became `40 03`, whereas they remained zero in the original mode. `$1286` also changed during the cutoff sequence only in the enhanced synthetic path. No complete field mapping is established.
 
 **Promising design option:** preserve the original VFD and investigate a versioned supplementary remote metadata message or extend the native snapshot schema after mapping useful fields. Read only metadata already computed in original mode where possible; if mode-dependent bank/brightness/context data is required, determine the native source variables and assemble an equivalent remote representation independently of the physical display selector. Do not enable GU280 on the real VFD, transmit raw display-bus commands over DIN, or add a periodic flood of redundant messages. Prioritise MIDI notes and preserve compatibility with existing 52-byte snapshots. Next steps: map screen code/parameter indices and bank/selection/modified-state fields across real display menus in MAME, verify that metadata-only changes can be detected when needed, and decide what materially benefits the standalone OLED beyond native APR/IPR plus the current mirror. No production ROM or hardware was modified.
+
+## 11. Exact captured hardware MIDI menu comparison — 19 December 2026
+
+The owner captured all 21 visible MIDI settings (observations saved 18:41:55–18:44:44 UTC in `docs/display-captures.jsonl`). Unlike the JX-10 manual's menu numbering, this is the actual MKS-70 3.24 menu. All settings were mapped using the emulated front-panel MIDI/Forward buttons and a native menu formatter read tap at CPU PC `$BEC2`. Then the identical native settings were written in isolated MAME RAM and the entire menu walked again. **21/21 complete displayed strings and RAM addresses matched the physical captures exactly.** No physical settings were changed by this test.
+
+| MKS-70 menu | Captured setting | Native RAM address | Value |
+| --- | --- | --- | --- |
+| 11 CONTROL CHANNEL | 3 | `$135A` | `02` |
+| 12 PATCH PROG CHANGE | ON | `$135B` | `03` |
+| 13 SYSTEM EXCLUSIVE | ON | `$135C` | `03` |
+| 14 SYSEX APR | ON | `$1373` | `03` |
+| 15 SYSEX IPR | ON | `$1374` | `03` |
+| 16 REALTIME | ON | `$1371` | `03` |
+| 17 TONE CC | ON | `$1375` | `03` |
+| 18 NOTE MSG | ALL | `$1365` | `00` |
+| 21 CHANNEL A | 3 | `$135D` | `02` |
+| 22 A PROG CHANGE | RECV | `$135E` | `01` |
+| 23 A AFTERTOUCH | RECV | `$135F` | `01` |
+| 24 A MIDI VOLUME | RECV | `$1360` | `01` |
+| 25 A MODULATION | ON | `$1367` | `03` |
+| 31 CHANNEL B | 3 | `$1361` | `02` |
+| 32 B PROG CHANGE | RECV | `$1362` | `01` |
+| 33 B AFTERTOUCH | RECV | `$1363` | `01` |
+| 34 B MIDI VOLUME | RECV | `$1364` | `01` |
+| 35 B MODULATION | ON | `$136C` | `03` |
+| 41 COMPATIBILITY | OFF | `$1372` | `00` |
+| 42 EDIT DISPLAY | SYSEX | `$136F` | `02` |
+| 43 GU280 SUPPORT | OFF | `$1376` | `00` |
+
+The previous MAME configuration differed in 11 menu values: A/B note channels were both 1 instead of 3; A/B Program Change, aftertouch and volume were OFF rather than RECV; A/B modulation was RECV rather than ON; Tone CC was OFF rather than ON. The other ten settings matched. The hardware profile uses the observed native menu encodings (not a physical RAM dump), and leaves unexposed settings at the emulator's normal defaults. `mame/midi_settings_verify.lua` and `mame/recall_feedback_repro.py --modes r4 --hardware-settings` reproduce the comparison and replay. Detailed logs: `mame/local/midi-settings-match.log`, `mame/local/recall-feedback-r4-display2-hardware.log` and `.json`.
+
+**Replay with matched profile:** all 581 incoming bytes reached the CPU; TDR and independent MIDI Out matched in the measured phase with no framing errors. Native measured SysEx payload hash is unchanged from the prior profile. The exact r4 binary again echoed all 3/3 Patch recalls, 3/3 Tone A loads, 3/3 Tone B loads and 6/6 cutoff edits. Therefore the 21 exposed MIDI settings, including GU280 OFF, do not explain the missing physical IPR-triggered snapshots in this replay. The remaining investigation should focus on differences not covered by these captures (e.g. actual physical MIDI traffic, native panel/interrupt behaviour, Patch/Tone mode/state, flash environment) and diagnostic evidence of dirty/guard behaviour. No reflash and no firmware change were performed.
+
+## 12. Independent native CoreMIDI capture — proposed confirmation
+
+The saved browser recall run contains 44 complete SysEx messages: 20 native PGR, 20 APR and four 52-byte private display snapshots (all during Patch recall, including the prime). All eight Tone recalls including primes returned PGR/APR, and none produced a private-ID message. This rules out simple display-text matching failure but cannot rule out incomplete SysEx being discarded below Web MIDI. The cutoff-only runs did not have a same-run positive control.
+
+Run `./start-native-midi-test.command` in a normal macOS Terminal with the rack connected to UM-ONE, Control Channel 3, EDIT DISPLAY=SYSEX; confirm only when current unsaved edits may be discarded. It performs three interleaved rounds of A2, Tone A=41, Tone B=49, a distinct changed cutoff value and A1, with a prime A1, 5 seconds between commands and 10 additional seconds at the end. A2 in the observed rack has A=49/B=41 before edits. No note messages, stored-patch writes or firmware changes. Final recall A1. All CoreMIDI receive packet bytes, lengths, native timestamps and relative arrival times are captured before offline analysis; positional display matching is not used. Offline reconstruction retains partial/interrupted SysEx and allows realtime bytes within SysEx. Raw logs and summaries are saved under `mame/local/native-feedback-*.log` and `.summary.txt`.
+
+The C helper compiled successfully; a regression reconstructed all 44 previous browser frames with deliberately split packets and interleaved realtime bytes, preserving malformed/unfinished fragments in a separate check. The managed shell failed native `MIDIClientCreate` with OSStatus 268435459, so the physical capture requires a normal user Terminal session. No hardware commands have been sent by this test yet. Even CoreMIDI cannot prove what was emitted electrically if the interface/driver drops malformed bytes; a wire-level monitor is the final fallback if necessary.
+
+### Native capture results — 19 December 2026, 19:02–19:03 GMT
+
+Completed `mame/local/native-feedback-20261219-190217-828247.log` using exact UM-ONE input and output endpoints. Independent CoreMIDI capture recorded 823 packets, 2,349 incoming bytes, 60 complete SysEx messages and no interrupted/unfinished SysEx. The initial A1 prime returned six native messages but no private snapshot (potentially unchanged screen; excluded from scored recalls).
+
+| Measured operation | Private display frames per command | Native PGR | Native APR |
+| --- | --- | ---: | ---: |
+| Patch recalls (A1/A2) | 6/6 | 18 | 18 |
+| Tone A=41 | 0/3 | 3 | 3 |
+| Tone B=49 | 0/3 | 3 | 3 |
+| Tone A cutoff raw 13/16/19 | 0/3 | 0 | 0 |
+
+All six private frames are complete 52-byte messages and correct A1/A2 summaries. Time to first private packet: 160.5–161.3 ms after sending Patch Program Change. All six Tone PGRs match requested Tone/slot (35.7–36.5 ms to first packet), with corresponding APR. Three cutoff windows contained no incoming packets whatsoever, bracketed by successful native responses and Patch snapshots. The run completed including five seconds per operation and ten extra seconds after final recall. This corroborates the earlier browser test independently, rules out the Web MIDI application/decoder and confirms a repeatable discrepancy at the CoreMIDI observation point. A physical screen observation for these particular cutoff edits is not recorded in the native log; previous owner observations under EDIT DISPLAY=SYSEX established screen changes. A damaged message discarded at the UM-ONE/driver remains theoretically possible. No diagnostic firmware has yet been generated or flashed.
+
+## 13. D-004 four-priority firmware investigation (19 December 2026)
+
+### Priority 1 — hardware-dependent differences
+
+Replayed the **native CoreMIDI** TX trace (all 16 events and measured five-second spacing) with the 21 verified MIDI settings. Baseline r4 and r4D each received 592 bytes (including emulator-only bank setup) exactly, generated 54 identical native measured messages and 25 private display snapshots. Both echoed all three Tone A, Tone B and cutoff operations, plus all six Patch changes and the initial prime. MAME still does not reproduce the unforced hardware symptom.
+
+A separate one-round replay used the captured physical Tone APR data, reconstructed Patch name/balance/Tone identity (the complete packed Patch BLD flags were not reconstructed), and remapped the captured A1 Tone 83 data to internal slot 43 to avoid an unsupported high-slot BLD in the fixture. All eight returned Tone APR payloads were byte-identical to the corresponding physical capture. r4, rx-pending (without D5 guard) and rx-tail (after MIDI dispatcher) all echoed every measured command and had identical native output to one another. This substantially narrows the sound-data and scheduler-position differences but is not full flash-bank or display-processor parity.
+
+Remaining limitations: MAME's assigner port 1 is modelled with a constant and non-MIDI port 2 pins are pulled high in the local driver; the original display controller ROM/bus, detailed gate array clock/interrupt timing, Flash daughterboard memory/banking and real hardware interrupt workload are not fully modelled. Physical MIDI receive traffic in the new independent benchmark was just the scripted changes; no return realtime bytes were captured. The firmware source is exact pinned r4, but there is no independent read-back of the rack's actual application ROM. No claims are made that the missing peripheral behaviour is causal.
+
+### Priority 2 — scheduling and native flags
+
+r4 calls native display service from $E2C4, before $C193 (native status/activity service) and later MIDI dispatch calls, including $C7A8. $C193 clears activity bit 7 of $9D and reloads $D5 to $15; the measured writer PCs are $C19C, $C1A0 and $C1A8 (the MAME tap reports the post-operand PC). D5 counts **main-loop passes**, not elapsed milliseconds; normal replay observes it decrementing all the way to zero. $AB (native pending edit) transitions were observed at PCs $DDB4/$DDD6 and $9CDA/$9CF9; AC remained zero during this replay. $9D also changes for native display/timer reasons; only its bit 7 blocks the echo. The scheduler checks dirty/valid/channel, bit 7, AB, AC, D5, hold, queue pointer equality, then free space. Any first failing condition returns without clearing dirty. A cleared/missing dirty flag with valid unchanged-channel cache would also bypass capture. Native status activity or rate of loop service may differ on the rack; zero/near-zero MIDI input for 5 seconds makes normal finite D5/hold countdown alone unlikely, not impossible if unexpectedly reloaded or the service is skipped.
+
+### Priority 3 — controlled fault reproduction
+
+Used MAME read taps **only at the r4 scheduler's guard-read PCs**, windowed from each incoming IPR to the next Patch recall. They do not write original native flag RAM or alter the dispatcher, so native edits still change display buffers and native messages are preserved. This isolates the causal effect of a scheduler read being held at an unexpected value, not how the hardware might produce that value.
+
+| Injected read condition | Tone A | Tone B | Cutoff | Final Patch | Native output |
+| --- | ---: | ---: | ---: | ---: | --- |
+| None | 2 frames | 2 frames | 2 frames | 1 frame | baseline |
+| $9D bit 7 set | 0 | 0 | 0 | 1 | identical |
+| $AB nonzero | 0 | 0 | 0 | 1 | identical |
+| $AC nonzero | 0 | 0 | 0 | 1 | identical |
+| $D5 nonzero | 0 | 0 | 0 | 1 | identical |
+| Hold nonzero | 0 | 0 | 0 | 1 | identical |
+| Queue pointer inequality | 0 | 0 | 0 | 1 | identical |
+| Free-count unavailable | 0 | 0 | 0 | 1 | identical |
+| Dirty read zero | 0 | 0 | 0 | 1 | identical |
+
+Two positive controls before the injected faults and the final Patch after each fault always echoed; native screen transitions continued throughout. Each of the eight fault scenarios is sufficient to reproduce the observed response pattern if the fault is artificially maintained throughout IPR windows. This **does not establish** that any particular condition is stuck in real hardware, and the deliberately released fault at the Patch boundary is not evidence of an actual hardware clear transition. No guard has been removed in production.
+
+### Priority 4 — diagnostic candidate and verification
+
+A separately named r4D diagnostic package records saturating per-reason counters and transmits a 21-byte report (command 02) immediately after each successful existing 52-byte snapshot (command 01). Counters mark, capture, dedup, activity, AB, AC, D5, hold, queue, free, SEND-off and tick report the interval since the previous successful snapshot. The next good Patch recall is the read-out for any missed IPRs; this avoids adding a new incoming-query parser or forcing an update during musical traffic. A count of 127 means >=127; only the first blocked guard per pass is counted. No report can be read if all future snapshots are suppressed. The same native CoreMIDI routine now distinguishes/display-decodes the diagnostic counts in its summary, retaining raw packets.
+
+Three diagnostic fault tests demonstrated that the subsequent Patch report correctly distinguishes sustained AB (AB=127), D5 (D5=127), and masked dirty (mark count rises, one successful capture at the following Patch, no sustained guard count), with native messages preserved. The full baseline/diagnostic replay produced identical native output, identical per-operation display-frame counts and exactly one diagnostic report per ordinary snapshot. The first instrumentation iteration was rejected after it coalesced one additional concurrent edit. The optimised INC/BPL/DEC saturation implementation preserves carry and is independently instruction-tested (11/11 tests, including saturation, register preservation, no forced send, SEND off/on, and deduplication).
+
+Final r4D regression: 2,984 functional input bytes, 42 native frames byte identical, 80/80 paced edits, baseline 78/80 immediate-recall edits, all 80 note pairs/modulation/bend transitions; 19,346 full-bank stress input bytes, 114-frame exact bank dump, all 222 native messages byte identical, all 280 note pairs/held-note and modulation/bend transitions, 80/80 paced IPRs, 200/320 full-rate applied (stock baseline), 48 exact deduplicated display snapshots, queue wraps/drains (minimum 11/323 free). No new transmission timeout. Additional diagnostic bytes and queue reduction mean this is a controlled bench tool, not a replacement for r4 in ordinary performance. Application CRC zero, application pages 8–15 only, production r4 SHA unchanged; see firmware patch README for pinned hashes.
+
+**Decision:** priorities 1–4 complete within the available emulator evidence. The actual physical cause is unresolved; the next evidence step is a separately authorised, controlled r4D flash and rerun of the same isolated native test (follow the previously established recovery/backup procedure). Inspect the diagnostic records received after the subsequent successful Patch recall against the MAME baseline and induced-fault patterns. Do not select or remove a guard until supported by that evidence. No hardware flash, firmware replacement or physical MIDI transmission was made during this investigation.
+
+## 14. Physical r4D diagnostic capture — 19 December 2026, 19:54–19:55 GMT
+
+Owner reports diagnostic update ended at bootloader `0F-9FE0`; successful application execution independently evidenced by six valid command-02 reports. Native capture `mame/local/native-feedback-20261219-195409-859622.log`, complete, 865 packets/2,475 bytes, no incomplete SysEx. All 54 native PGR/APR messages are byte-identical to the previous physical r4 capture. Patch echoes 6/6, Tone A 0/3, Tone B 0/3, cutoff 0/3. Six 52-byte displays and six 21-byte diagnostic reports; no other private traffic. The prime A1 was already selected and emitted only native messages.
+
+| Report following | mark | capture | dedup | activity | AB | AC | D5 | hold | queue | free | SEND off | tick |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A2 round 1 (after prime) | 3 | 2 | 1 | 1 | 0 | 0 | 40 | 0 | 127+ | 0 | 0 | 127+ |
+| A1 round 1 (after 3 IPRs) | 5 | 1 | 0 | 1 | 0 | 0 | 20 | 0 | 75 | 0 | 0 | 127+ |
+| A2 round 2 | 2 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 79 | 0 | 0 | 127+ |
+| A1 round 2 (after 3 IPRs) | 5 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 76 | 0 | 0 | 127+ |
+| A2 round 3 | 2 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 80 | 0 | 0 | 127+ |
+| A1 round 3 (after 3 IPRs) | 5 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 76 | 0 | 0 | 127+ |
+
+Interpretation: compared with direct Patch-to-Patch intervals, each IPR-containing interval has exactly three extra original display-entry calls, but no additional captures, dedup decisions or substantial guard deferrals. D5 is exactly 20 in each interval and queue counts are comparable to the direct Patch recalls. Thus sustained activity/pending-edit/hold/queue guards and payload deduplication are not supported as the mechanism, assuming the diagnostic counters reflect the executed paths. The closest controlled MAME pattern is a zero dirty-read fault (one capture, no sustained guards); however MAME recorded 25 marks in that fault vs physical five (different native screen behaviour). The physical report aggregates the entire interval and does not directly observe dirty writes/reads or prove which specific display-entry call belongs to which edit. Leading candidates: dirty state cleared/overwritten before the scheduler observes it, or native execution bypasses the wrapper during IPR-driven display refresh. The native tick continues, but a tick count alone does not prove scheduler invocation. No direct absolute reference to $162C found in stock ROM; indirect writes/queue workspace/bank mapping remain to audit. Next: trace all writes to reserved RAM and alternative native service entry/call contexts in MAME; differentiate dirty flag loss from absent scheduling using a minimally scoped follow-on diagnostic if needed. Do not remove the MIDI guards based on these results. No second diagnostic flash or firmware change performed.
+
+## 15. D-004 update — internal destination selection and note safety
+
+The [full address audit, measurements and validation procedure](09-display-routing-audit.md) supersede the inference in section 14 that each received report covers the complete gap since the previous visible display. The assigner and the external MIDI connection are different observation points. Native SysEx calls `$DF28` to select MIDI Out and invalidate the cached module selection. r4 and r4D omit that call. Module ROM analysis and replay explain why Patch echoes survive while the 12 Tone and six cutoff-related screens follow board selections. Reports can be queued, clear the counters and disappear on the same route. The hardware counter values still differ from MAME. The upstream physical signal has not been measured.
+
+Both capture timelines reproduced all 54 native messages exactly. The module routing model projects 6/24 displays for r4 and r4D and 24/24 for r6. Dirty masking independently cuts the assigner stream to six. No RAM collision was seen. The minimum correction is destination selection after the final send decision with room for 53 internal bytes. r6 runs its scheduler on the existing foreground tick with no forced deadline.
+
+**Do not flash r5 or r6.** A [21-offset full-rate sweep](display-voice-phase.csv) found residual gates at 14 offsets for r6 versus nine for stock, including eight newly affected offsets. Tracing confirmed an interrupt can write a release which the native foreground clear at `$D31A` subsequently erases. A separate emulator-only scanner removed residual gates but changed other behaviour. No native note change was accepted. Bench release remains blocked even though the 30-minute mixed runs, bank comparisons and individual display tests passed.
+
+## 16. Protected note claims and r7
+
+The [r7 investigation](10-r7-note-release.md) records a protected read and clear before the voice callback, sparse scanning and a guarded extra service opportunity during repeated Tone A edits. It retains the complete r6 display code. Across the [same 21 start offsets](display-voice-phase-r7.csv) r7 left no open gates. The ordinary 30-minute comparison matched note counts by board, pitch, velocity and cycle. Saturated running status produced additional legitimate board commands, and an in-flight private frame can still delay a new note. The repeatable r7 package is for offline evaluation. Physical routing and playing behaviour remain unverified. No hardware action was taken.
+
+## 17. Interrupting an internal display transmission for a note
+
+The [r8 investigation](11-r8-display-preemption.md) uses module destination switching to send gates while a private frame is open. It preserves the r7 note claim and the external 52-byte protocol. In the expanded edge tests all 58 overlapping note events reached the first board before F7. The worst overlapping single-note start or release fell to 1.471 ms. Pauses during sustained traffic extended one frame to 761 ms. The strict running-status comparison still reports different command counts. Treat r8 as an unvalidated research build until the actual module path, receiver tolerance to gaps, playing behaviour and native reply timing are established. The installed application was left untouched.
+
+
+## 18. R8 physical display captures — 19 December 2026
+
+The owner reported EDIT DISPLAY was OFF after the update, then changed it to SYSEX. These settings are operator observations. The logs do not show why the setting was OFF. The same 16 outgoing commands were captured in both runs. Both produced the same 54 ordered native replies as physical r4 and r4D, with no partial SysEx or diagnostic reports. Prime A1 was unchanged.
+
+| EDIT DISPLAY | Raw log under `mame/local/` | Patch recalls | Temporary edit screens | Patch summaries following edits | Total |
+| --- | --- | ---: | ---: | ---: | ---: |
+| OFF | `native-feedback-20261219-220912-722823.log` | 6 | 0 | 9 | 15 |
+| SYSEX | `native-feedback-20261219-221131-197421.log` | 6 | 9 | 9 | 24 |
+
+The OFF run produced one changed summary per scored command. Each of these 15 frames was identical to the last display for that command with SYSEX enabled. Even the three cutoff edits produced attribute changes. The stage 1 checker assumes SYSEX, hence the nine REVIEW lines with OFF.
+
+With SYSEX enabled, all three rounds showed Tone A 41, Tone B 49 and cutoff readings 10, 12 and 14 respectively. **All 24 complete 52-byte frames matched in order, including packed attributes**, against the F5-routed output of the existing r8 replay of the r4D timeline (`mame/local/audit/route-r4D-r8.log`). The first private packet arrived 160.3–163.7 ms after Patch requests, 64.2–70.2 ms after Tone requests and 44.7–47.2 ms after cutoff requests. Returns followed the first edit packet by 689.8–711.6 ms. Times use Mac send and receive observations.
+
+The physical output supports the routing explanation in section 15. R8 includes other changes and this capture cannot isolate the selector or establish the route on the internal bus. Neither run sent notes. Note priority, audible releases, receiver tolerance of long gaps and physical blink fidelity remain separate checks.
+
+## 19. R8 note priority capture
+
+On 19 December 2026 the owner ran the channel 3 priority sequence on the rack. The raw UM-ONE capture is `mame/local/native-priority-20261219-222109-880271.log` (SHA-256 `17f1ed261f2115c170ab21d1df5723f68f3892f96b3ff52974624c6bb9e2850f`). Recheck offline with `./start-native-midi-test.command --priority --analyse mame/local/native-priority-20261219-222109-880271.log`.
+
+All 1,559 received bytes in 543 packets belonged to 17 complete display messages and 18 native replies. No unexpected bytes, fragments or consecutive duplicate displays appeared. Native replies matched r4D. The A1 and A2 recalls also matched stage 1. All five targeted display frames matched their quiet reference byte for byte, including the attributes. The four subsequent A1 returns matched their respective quiet returns. The fifth trial recalled A2, then the test returned to A1.
+
+| Trial | First to last display packet (ms) | Largest interval between packets (ms) |
+| --- | ---: | ---: |
+| Quiet cutoff 80 | 16.907 | 1.208 |
+| Quiet cutoff 96 | 16.942 | 1.190 |
+| Single start | 45.221 | 29.193 |
+| Single release | 30.096 | 13.884 |
+| Four-note chord | 44.986 | 29.102 |
+| Paced repeats | 56.335 | 28.449 |
+| Note then A2 recall | 102.874 | 87.097 |
+
+In all five trials the Mac sent the targeted note event 2.065–2.309 ms after the first display packet. The longest packet interval in each trial followed byte 18. During paced repeats the first note-on and note-off overlapped the same display, which also had a second 13.147 ms interval after byte 27. The other seven pairs followed F7. During A2 recall, the first Roland reply began 1.040 ms after the private F7. All timings use the Mac's log clock.
+
+The gaps and intact payloads support pause and resume on this path. The Mac logged 15 note-ons and 15 matching note-offs. These are outgoing requests. The capture does not observe internal board commands, actual voices or audio latency. The 87.097 ms gap is the largest tested here. Longer receiver tolerance remains unknown.
+
+
+### Repeat run and candidate decision
+
+The second capture, `mame/local/native-priority-20261219-222504-943500.log` (SHA-256 `35d0d0c297c870e1f5b673809c49dfb62c421048ea40abb6b0f466cdba6819ec`), also passed 5/5 host overlaps. All 17 display frames and 18 native replies matched the first run byte for byte in order. Packet timings varied.
+
+Paul reported that all notes sounded fine, with no hanging notes or noticeable delays. He designated r8 a **potential candidate**. This listening observation complements the CoreMIDI logs. Absolute acoustic latency, long-duration hardware use and behaviour under overload remain unmeasured. Keep the existing file identity and use the [r8 handover](13-r8-firmware-handover.md) for future ports.

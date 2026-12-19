@@ -1,6 +1,24 @@
 # MKS-70 / Vecoven emulator smoke tests
 
+See the [r8 rack procedure](../docs/12-r8-rack-test.md) for the application upload, recovery and two separate live tests. **R8 is a potential candidate.** Both tests passed and Paul reported no hanging notes or noticeable delays. See the [firmware handover for future Vecoven releases](../docs/13-r8-firmware-handover.md).
+
+The [r8 investigation](../docs/11-r8-display-preemption.md) gives the full regression commands. Run `python3 -B mame/priority_regression.py --bursts` for overlapping note starts, releases, chords, native takeover and 144 burst comparisons. The internal stream can carry board commands between private F0 and F7. Check the routed external bytes and the board gates independently.
+
+See the [r7 regression commands and results](../docs/10-r7-note-release.md) for both capture replays, the 21-offset comparison, note and display collisions, bank stress and 30-minute endurance. The strict saturated running-status test reports a difference. `python3 -B mame/note_release_regression.py` separately checks the pending note sequence against transmitted gate commands.
+
 The four user-supplied ROMs in `mks70/` match MAME's expected SHA1 and CRC32 values. They are ignored in Git. MAME calls the absent 4 KiB physical VFD controller ROM (`upd7538a-013_15179240.ic3`) undumped, so ROM verification passes as best available. The MKS-70 machine driver is preliminary and sound emulation is incomplete.
+
+## Assigner SCI and physical MIDI Out
+
+**The emulated MIDI Out UART observes the internal assigner stream.** The local driver bypasses module destination filtering. Earlier references to wire output below describe this UART. See the [routing audit](../docs/09-display-routing-audit.md) for the two supplied 8031 ROMs, setup substitutions, timing limits and the full comparison. Both routed experiments are on hold because of the saturated note results.
+
+```sh
+python3 -B mame/route_replay.py --capture r4
+python3 -B mame/route_replay.py --capture r4D --dirty-control
+python3 -B mame/voice_phase.py --versions stock r4 r4D r6
+```
+
+The first two commands compare captures with decoded UART traffic after applying the module routing decision. The third checks actual board gate commands after concurrent full-rate input, returning status 2 on adverse differences. See `local/audit/` for local traces. The optional `scan` version is an emulator-only race control with known functional differences. The commands use MIDI files without opening host MIDI endpoints.
 
 ## External SCI clock fix (18 December 2026)
 
@@ -591,3 +609,19 @@ the test script; the final script includes it directly.
 `python3 -B mame/recall_feedback_repro.py` replays the saved physical channel-3 Patch/Tone recall and cutoff IPR command timing on stock 3.24, saved r3 and saved r4, using synthetic bank data. The variant `--modes r4 --ipr-mode 1` tests receive-only IPR; `--modes r4 --edit-display 0` tests no temporary edit display. `--reuse-logs` analyses a previously recorded matching trace. Requires the saved physical run IDs in `docs/display-feedback-tests.jsonl`. Logs and per-command JSON summaries are in `mame/local/recall-feedback-*`. All five runs received 581 exact bytes; independent UART and SCI TX agree in the measured phase; default native SysEx payloads are byte-identical across the three versions. The r4 physical IPR echo failure was **not reproduced** with SysEx edit display enabled: every tested Tone load and cutoff edit echoed. See [research and proposed firmware investigation task](../docs/08-mks-70-display-output-research.md#9-mame-replay-of-the-physical-d-004-failure--19-december-2026) for the measured results, limitations and next diagnostic work.
 
 The replay also traces GU280 metadata `$1282–$128F` and its shadow buffer. `--modes r4 --gu280 4` selects the enhanced branch using synthetic emulated setting/cookie state; never use this option on real hardware. The default GU280-OFF and synthetic enhanced runs return identical native MIDI and mirror all measured edits, but demonstrate that the first two metadata bytes track screen and context even in original display mode. See the [GU280 investigation](../docs/08-mks-70-display-output-research.md#10-gu280-enhanced-display-investigation--19-december-2026) for findings and limitations.
+
+`python3 -B mame/recall_feedback_repro.py --modes r4 --hardware-settings` validates all 21 *captured MKS-70* MIDI menu values by walking MAME's native panel and monitoring the menu formatter's RAM reads, then replays the original hardware commands with those values. It matches every captured menu string and native address. With the exact captured configuration, all measured recall and cutoff display echoes still succeed in MAME. See [hardware settings comparison](../docs/08-mks-70-display-output-research.md#11-exact-captured-hardware-midi-menu-comparison--19-december-2026).
+
+### D-004 native-capture replay and diagnostic fault injection
+
+`python3 -B mame/guard_investigation.py --cases baseline` replays the exact saved 16-command native capture timings with the 21 matched MIDI settings. `--short` restricts the fixture to one interleaved round; `--captured-data` uses Tone APRs from the rack and partially reconstructed Patch BLDs (including remapping the A1 Tone 83 data to a representable internal slot 43). No hardware output is connected. Isolated read-tap faults (`activity ab ac d5 hold queue free dirty`) modify only the scheduler's reads at its verified instruction PCs, only within IPR windows, preserving the native RAM/dispatcher. These tests demonstrate sufficient mechanisms, not the physical cause. The last Patch is an explicit recovery control.
+
+```sh
+python3 -B mame/guard_investigation.py --short --cases activity ab ac d5 hold queue free dirty
+python3 -B mame/guard_investigation.py --short --captured-data --cases baseline rx-pending rx-tail
+python3 -B mame/guard_investigation.py --cases diagnostic --diagnostic firmware_patch/mks70_324_display_echo_r4D_DIAGNOSTIC_UNVALIDATED.syx
+python3 -B mame/guard_investigation.py --short --cases diagnostic-d5 diagnostic-ab diagnostic-dirty --diagnostic firmware_patch/mks70_324_display_echo_r4D_DIAGNOSTIC_UNVALIDATED.syx
+python3 -B mame/diagnostic_regression.py firmware_patch/mks70_324_display_echo_r4D_DIAGNOSTIC_UNVALIDATED.syx
+```
+
+Logs under `mame/local/guard-investigation-*.log/.json`; diagnostics also pass existing functional/stress checks via explicit diagnostic-mode parsing and queue bounds. Normal tests still reject unexpected diagnostic traffic. Do not use the diagnostic image as a production update.

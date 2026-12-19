@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Functional MIDI regression against original Vecoven 3.24 and display echo r3."""
+"""Functional MIDI regression against original Vecoven 3.24 and display echo experiments."""
 from __future__ import annotations
 import argparse
 from pathlib import Path
@@ -17,7 +17,21 @@ R3_HASH = "c15f95cf4a0aed50247660ff7a47741a98c2838479f3d06bcbc2daf0fe30f051"
 R4_EXPERIMENT = ROOT / "firmware_patch/mks70_324_display_echo_r4_EXPERIMENTAL.syx"
 R4_HASH = "46c89533ee200d30efef65bd1fccf6da038008c17d9d55be31f1e758f65581f8"
 R4_ROM_HASH = "3147c9794a75c9f922b53074402a869ba6532606e2b1bc7589de8c2cd3039235"
-SCHEDULERS = ("r3", "r4", "rx-quiet", "rx-pending", "rx-tail")
+R5_EXPERIMENT = HERE / "local/audit/mks70_324_display_echo_r5_EXPERIMENTAL_UNVALIDATED.syx"
+R5_HASH = "ff0a98682d500afeceadc8e9ba6bd21bbeac2fb9d0f6d3275fb954cbc2a0f25b"
+R5_ROM_HASH = "5b1231a313936f71fd9331655cd4a0774d94f9427f53d61138e69da01fe18306"
+R6_EXPERIMENT = ROOT / "firmware_patch/mks70_324_display_echo_r6_EXPERIMENTAL_UNVALIDATED.syx"
+R6_HASH = "6a04e3ff9170bc3e011e95f62e7964bb8a063e8ff5473cc1735fdf811f44a7cb"
+R6_ROM_HASH = "0f031f19a212fec57c7f21b7b19af13c1b7408970dc5074722c4ac7e987241b0"
+R7_EXPERIMENT = ROOT / "firmware_patch/mks70_324_display_echo_r7_EXPERIMENTAL_UNVALIDATED.syx"
+R7_HASH = "721e716366cb2c92f3bd86d31b7b2397366686c0bf9924374a4dd6153fae0cad"
+R7_ROM_HASH = "6973b1c1fae9d846ee17afdf705950e1357897fb546a541cb95d447b9b33d57f"
+R8_EXPERIMENT = ROOT / "firmware_patch/mks70_324_display_echo_r8_EXPERIMENTAL_UNVALIDATED.syx"
+R8_HASH = "d90e372c9637c7db76c5edc3ec7ed2272d8ca1708f1e9f8766947f1b708fd925"
+R8_ROM_HASH = "18d835d66099c8b72cd1cdf1b43e6cb68813750582b569934760a988e3720bcb"
+R4D = ROOT / "firmware_patch/mks70_324_display_echo_r4D_DIAGNOSTIC_UNVALIDATED.syx"
+R4D_HASH = "d0ab3753826ebc002b826cf0d9b2ff73709ac1ea77b876397db2c072da7a000d"
+SCHEDULERS = ("r3", "r4", "r5", "r6", "r7", "r8", "scan", "selector", "rx-quiet", "rx-pending", "rx-tail")
 DISPLAY_PREFIX = bytes.fromhex("f0 7d 4d 4b 53")
 ROLAND_PREFIX = bytes.fromhex("f0 41")
 STRESS_GROUPS = 40
@@ -138,8 +152,11 @@ class Frame:
     data: bytes
 
 
-def sysex_frames(stream):
+def sysex_frames(stream, *, priority=False):
     """Extract complete frames with timing; allow MIDI real-time interleave."""
+    if priority:
+        from module_route import separate_priority
+        stream, _ = separate_priority(stream)
     output = []
     pending = None
     for when, byte in stream:
@@ -160,13 +177,30 @@ def sysex_frames(stream):
     return output
 
 
+def private_frames(frames, diagnostic=False):
+    private=[f for f in frames if f.data.startswith(DISPLAY_PREFIX)]
+    display=[f for f in private if len(f.data)>7 and f.data[7]==1]
+    diag=[f for f in private if len(f.data)>7 and f.data[7]==2]
+    require(len(private)==len(display)+len(diag),"unknown private command")
+    if diagnostic:
+        require(len(diag)==len(display) and all(len(f.data)==21 and f.data[5]==1 for f in diag),
+                "diagnostic frame shape/count mismatch")
+        require([f.data[7] for f in private]==[1,2]*len(display),"diagnostic ordering mismatch")
+    else:
+        require(not diag,"unexpected diagnostic frame")
+    return display,diag
+
 def load_test_rom(mode, scheduler="r3"):
     """Load a pinned saved application, or regenerate an emulator-only candidate."""
     require(mode in ("vecoven", "echo"), "unknown mode")
     require(scheduler in SCHEDULERS, "unknown scheduler")
     require(mode == "echo" or scheduler == "r3", "candidate requires echo mode")
-    if mode == "vecoven":
+    if mode == "vecoven" or scheduler in ("selector", "r7", "r8"):
         path, expected = APPLICATION, APP_HASH
+    elif scheduler in ("r6", "scan"):
+        path, expected = R6_EXPERIMENT, R6_HASH
+    elif scheduler == "r5":
+        path, expected = R5_EXPERIMENT, R5_HASH
     elif scheduler == "r4":
         path, expected = R4_EXPERIMENT, R4_HASH
     else:
@@ -174,7 +208,14 @@ def load_test_rom(mode, scheduler="r3"):
     syx = path.read_bytes()
     require(digest(syx) == expected, "unexpected image hash")
     rom = image(parse_update(syx))
-    if scheduler == "r4":
+    if scheduler in ("r6", "scan"):
+        require(digest(rom) == R6_ROM_HASH, "unexpected r6 ROM")
+        if scheduler == "scan":
+            from note_scan_control import scan_control
+            rom = scan_control(rom)
+    elif scheduler == "r5":
+        require(digest(rom) == R5_ROM_HASH, "unexpected r5 ROM")
+    elif scheduler == "r4":
         require(digest(rom) == R4_ROM_HASH, "r4 differs from validated quiet-input ROM")
         print(f"Testing saved r4 SysEx SHA256 {digest(syx)}", flush=True)
     elif scheduler != "r3":
@@ -182,13 +223,22 @@ def load_test_rom(mode, scheduler="r3"):
         original = APPLICATION.read_bytes()
         require(digest(original) == APP_HASH, "unexpected original image")
         rom, _, _ = patched_image(bytes(image(parse_update(original))), scheduler=scheduler)
-        print(f"Emulator-only candidate {scheduler}: raw ROM SHA256 {digest(rom)}", flush=True)
+        if scheduler in ("r7", "r8"):
+            path, package_hash, rom_hash = ((R7_EXPERIMENT, R7_HASH, R7_ROM_HASH) if scheduler == "r7"
+                                            else (R8_EXPERIMENT, R8_HASH, R8_ROM_HASH))
+            require(digest(rom) == rom_hash, f"unexpected {scheduler} ROM")
+            if path.exists():
+                saved = path.read_bytes()
+                require(digest(saved) == package_hash and image(parse_update(saved)) == rom,
+                        f"saved {scheduler} differs from the tested ROM")
+                print(f"Verified saved {scheduler} SysEx SHA256 {package_hash}", flush=True)
+        print(f"Testing {scheduler} raw ROM SHA256 {digest(rom)}", flush=True)
     require(crc(rom) == 0, "invalid application CRC")
     return rom
 
 
-def run(exe, mode, events, logdir, *, scheduler="r3"):
-    rom = load_test_rom(mode, scheduler)
+def run(exe, mode, events, logdir, *, scheduler="r3", diagnostic=None):
+    rom = image(parse_update(diagnostic.read_bytes())) if diagnostic else load_test_rom(mode, scheduler)
     with tempfile.TemporaryDirectory(prefix="mks70-functional-") as directory:
         tmp = Path(directory)
         (tmp / "app.bin").write_bytes(rom)
@@ -201,18 +251,22 @@ def run(exe, mode, events, logdir, *, scheduler="r3"):
                "-autoboot_delay", "1", "-autoboot_script", str(HERE / "functional_test.lua"),
                "-midiin", str(tmp / "input.mid")]
         proc = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, text=True, timeout=90)
-    log = logdir / f"functional-{mode if scheduler == 'r3' else scheduler}-last.log"
+    log = logdir / f"functional-{'diagnostic' if diagnostic else mode if scheduler == 'r3' else scheduler}-last.log"
     log.write_text(proc.stdout + "\n--- STDERR ---\n" + proc.stderr)
     require(proc.returncode == 0 and "CONFIGURED" in proc.stdout and
             "error in" not in proc.stderr.lower(), f"MAME/Lua failed: {log}")
-    return proc.stdout.splitlines()
+    lines = proc.stdout.splitlines()
+    if scheduler in ("selector", "r5", "r6", "r7", "r8", "scan"):
+        from module_route import check_routed
+        check_routed([(float(t),int(v,16)) for t,_,v in parse(lines,"TX") if float(t)>=9.9], priority=scheduler=="r8")
+    return lines
 
 
 def parse(lines, kind):
     return [line.split()[1:] for line in lines if line.startswith(kind + " ")]
 
 
-def check(mode, lines, events):
+def check(mode, lines, events, *, diagnostic=False, priority=False):
     rx = [(float(t), int(v, 16)) for t, a, v in parse(lines, "RX")]
     want = b"".join(m for _, m in events)
     require(bytes(v for _, v in rx) == want, f"{mode}: RDR mismatch")
@@ -220,8 +274,8 @@ def check(mode, lines, events):
     tx = [(float(t), int(v, 16)) for t, a, v in parse(lines, "TX")]
     wire = [(float(t), int(v, 16)) for t, v, err in parse(lines, "WIRE")]
     require(all(err == "0" for _, _, err in parse(lines, "WIRE")), f"{mode}: UART framing error")
-    tx_frames = sysex_frames((t,v) for t,v in tx if t>=9.9)
-    frames = sysex_frames((t,v) for t,v in wire if t>=9.9)
+    tx_frames = sysex_frames(((t,v) for t,v in tx if t>=9.9), priority=priority)
+    frames = sysex_frames(((t,v) for t,v in wire if t>=9.9), priority=priority)
     require([f.data for f in tx_frames] == [f.data for f in frames], f"{mode}: emulated serial decoder differs from TDR")
 
     states = {round(float(t), 2): tuple(bytes.fromhex(x) for x in rest)
@@ -311,9 +365,9 @@ def check(mode, lines, events):
     print(f"PASS {mode}: 80 modulation + 80 pitch bend messages updated both part registers exactly")
     queues=[(float(t),int(w,16),int(r,16),int(f,16),int(rm,16))
             for t,w,r,f,rm in parse(lines,"QUEUE")]
-    capacity=335 if mode=="echo" else 384
+    capacity=(323 if diagnostic else 335) if mode=="echo" else 384
     low=min(f for _,_,_,f,_ in queues)
-    end=0x162c if mode=="echo" else 0x165d
+    end=(0x1620 if diagnostic else 0x162c) if mode=="echo" else 0x165d
     require(all(0<=f<=capacity and rm==0x0c and
                 0x14dd<=w<end and 0x14dd<=r<end for _,w,r,f,rm in queues),
             f"{mode}: FIFO count or SCI mode invalid")
@@ -322,7 +376,7 @@ def check(mode, lines, events):
     print(f"PASS {mode}: queue drained; lowest sampled free count {low}/{capacity}")
     # Check every private payload against independently read native display
     # bytes at the actual SCI F0 write (not the patch's snapshot cache).
-    display=[f for f in tx_frames if f.data.startswith(DISPLAY_PREFIX)]
+    display,diag=private_frames(tx_frames, diagnostic)
     if mode=="vecoven":
         require(not display, "original firmware emitted private display frames")
     else:
@@ -359,7 +413,7 @@ def main():
     results={}
     for mode in ("vecoven","echo"):
         lines=run(args.mame_bin.resolve(),mode,events,logdir,scheduler=args.scheduler if mode=="echo" else "r3")
-        results[mode]=check(mode,lines,events)
+        results[mode]=check(mode,lines,events,priority=mode=="echo" and args.scheduler=="r8")
     require(results["vecoven"]==results["echo"], "native Roland SysEx differs from original Vecoven")
     print("PASS: 42 native recall SysEx frames byte-identical to original firmware.")
     print("LIMITATION: immediate recall lost two edits in BOTH variants; not a clean pass for that scenario.")

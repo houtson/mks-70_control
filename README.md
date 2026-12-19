@@ -57,3 +57,5 @@ The top row covers the filter, LFO rate and oscillator mix. The bottom row adjus
 [Vecoven 3.x MIDI settings and parameter map](docs/02-mks-70-vecoven-firmware.md)
 
 [Remote display output research and hardware observations](docs/08-mks-70-display-output-research.md)
+
+[R8 firmware handover and porting guide for future Vecoven releases](docs/13-r8-firmware-handover.md)

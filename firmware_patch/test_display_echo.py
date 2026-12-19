@@ -5,7 +5,7 @@ import unittest
 from hashlib import sha256
 
 from display_echo import (APPLICATION, BOOT, APP_HASH, BOOT_HASH, DIRTY, HOLD, HOLD_TICKS,
-                          VALID, CURSOR, SNAPSHOT, SNAPSHOT_SIZE, QUEUE_END_ORIGINAL,
+                          VALID, CURSOR, SNAPSHOT, SNAPSHOT_SIZE, QUEUE_END_ORIGINAL, DIAG_START, DIAG_FIELDS, DIAG_FRAME_LENGTH,
                           QUEUE_FREE, QUEUE_INITIAL_FREE, FRAME_LENGTH, MESSAGE_HEADER, crc, digest, image,
                           injected_code, pack32, parse_update, patched_image, repackage, unpack32)
 
@@ -21,14 +21,16 @@ class CPU:
     transmit ISR is run in isolation; no asynchronous interrupts or hardware timing are simulated. Branches/flags/stack are modelled only
     for the instructions exercised here. The ROM queue code runs, not a mock.
     """
-    def __init__(self, rom):
+    def __init__(self, rom, queue_end=DIRTY):
         self.mem = bytearray(65536)
         self.mem[0x8000:] = rom
         self.a, self.b, self.x, self.cc = 0x9a, 0x62, 0x4321, 0xe3
         self.sp, self.pc = 0x17ff, 0
         self.display_calls, self.tick_calls = 0, 0
         self.steps = 0
-        self.put_word(0x94, QUEUE_FREE)
+        self.queue_end = queue_end
+        self.queue_free = queue_end - 0x14dd
+        self.put_word(0x94, self.queue_free)
         self.put_word(0x90, 0x14dd)
         self.put_word(0x92, 0x14dd)
 
@@ -115,8 +117,8 @@ class CPU:
                 # Isolated ISR test: model RTI restoring hardware-saved registers.
                 self.a, self.b, self.x, self.cc = initial_registers
                 self.pc = self.popword()
-            elif op == 0xbd:
-                target = self.word()
+            elif op in (0xbd, 0xad):
+                target = self.word() if op == 0xbd else (self.x + self.fetch()) & 0xffff
                 self.pushword(self.pc)
                 self.pc = target
             elif op == 0x7e:
@@ -124,8 +126,17 @@ class CPU:
             elif op == 0x86:
                 self.a = self.fetch()
                 self.nz(self.a)
-            elif op == 0xb6:
-                self.a = self.mem[self.word()]
+            elif op == 0xc6:
+                self.b = self.fetch()
+                self.nz(self.b)
+            elif op == 0x3a:
+                self.x = (self.x + self.b) & 0xffff
+            elif op == 0xec:
+                value = self.get_word((self.x + self.fetch()) & 0xffff)
+                self.a, self.b = divmod(value, 256)
+                self.nz(value, bits=16)
+            elif op in (0xb6, 0x96):
+                self.a = self.mem[self.word() if op == 0xb6 else self.fetch()]
                 self.nz(self.a)
             elif op == 0xb7:
                 self.mem[self.word()] = self.a
@@ -146,6 +157,16 @@ class CPU:
                 self.nz(self.mem[dst])
             elif op == 0x7d:
                 self.nz(self.mem[self.word()])
+                self.cc &= ~C
+            elif op == 0x7c:
+                dst = self.word()
+                self.mem[dst] = (self.mem[dst] + 1) & 255
+                self.nz(self.mem[dst])
+                if self.mem[dst] == 128:
+                    self.cc |= V
+            elif op == 0x6f:
+                self.mem[(self.x + self.fetch()) & 0xffff] = 0
+                self.nz(0)
                 self.cc &= ~C
             elif op == 0x7a:
                 dst = self.word()
@@ -185,8 +206,8 @@ class CPU:
                 val = self.mem[(self.x + self.fetch()) & 0xffff]
                 self.nz(self.a - val)
                 self.cc = (self.cc & ~C) | (C if self.a < val else 0)
-            elif op == 0xb1:
-                val = self.mem[self.word()]
+            elif op in (0x81, 0x91, 0xb1):
+                val = self.fetch() if op == 0x81 else self.mem[self.fetch() if op == 0x91 else self.word()]
                 self.nz(self.a - val)
                 self.cc = (self.cc & ~C) | (C if self.a < val else 0)
             elif op == 0x08:
@@ -208,10 +229,11 @@ class CPU:
             elif op == 0x17:
                 self.a = self.b
                 self.nz(self.a)
-            elif op == 0x1b:
-                total = self.a + self.b
-                half = (self.a & 15) + (self.b & 15)
-                overflow = ~(self.a ^ self.b) & (self.a ^ total) & 128
+            elif op in (0x1b, 0x8b):
+                value = self.b if op == 0x1b else self.fetch()
+                total = self.a + value
+                half = (self.a & 15) + (value & 15)
+                overflow = ~(self.a ^ value) & (self.a ^ total) & 128
                 self.a = total & 255
                 self.nz(self.a)
                 self.cc = (self.cc & ~(C | H)) | (C if total > 255 else 0) | (H if half > 15 else 0)
@@ -225,6 +247,36 @@ class CPU:
                 self.relative(True)
             elif op == 0x25:
                 self.relative(bool(self.cc & C))
+            elif op == 0x24:
+                self.relative(not (self.cc & C))
+            elif op == 0x2a:
+                self.relative(not (self.cc & N))
+            elif op == 0x2e:
+                self.relative(not (self.cc & Z) and bool(self.cc & N) == bool(self.cc & V))
+            elif op == 0xbc:
+                value = self.get_word(self.word())
+                self.nz(self.x - value, bits=16)
+                self.cc = (self.cc & ~C) | (C if self.x < value else 0)
+            elif op == 0xf6:
+                self.b = self.mem[self.word()]
+                self.nz(self.b)
+            elif op == 0x6e:
+                self.pc = (self.x + self.fetch()) & 0xffff
+            elif op == 0x3d:
+                self.a, self.b = divmod(self.a * self.b, 256)
+                self.cc = (self.cc & ~C) | (C if self.b & 128 else 0)
+            elif op in (0xc0, 0xc1):
+                value = self.fetch()
+                self.nz(self.b - value)
+                self.cc = (self.cc & ~C) | (C if self.b < value else 0)
+                if op == 0xc0:
+                    self.b = (self.b - value) & 255
+            elif op == 0x2b:
+                self.relative(bool(self.cc & N))
+            elif op == 0x8d:
+                ret = self.pc + 1
+                self.relative(True)
+                self.pushword(ret)
             elif op == 0x0f:
                 self.cc |= I
             elif op == 0x0e:
@@ -238,15 +290,15 @@ class CPU:
         while start != end:
             out.append(self.mem[start])
             start += 1
-            if start == DIRTY:
+            if start == self.queue_end:
                 start = 0x14dd
-            if len(out) > QUEUE_FREE:
+            if len(out) > self.queue_free:
                 raise AssertionError("queue not bounded")
         return bytes(out)
 
     def drain(self):
         self.put_word(0x92, self.get_word(0x90))
-        self.put_word(0x94, QUEUE_FREE)
+        self.put_word(0x94, self.queue_free)
 
 
 class TestPatch(unittest.TestCase):
@@ -300,6 +352,240 @@ class TestPatch(unittest.TestCase):
         c.drain()
         c.run(labels["service"])
         self.assertEqual(c.queued(), b"")
+
+    def test_diagnostic_counters_and_no_forced_send(self):
+        rom, labels, _ = patched_image(self.original, scheduler="rx-quiet", diagnostic=True)
+        self.assertEqual(crc(rom), 0)
+        c = CPU(rom, queue_end=DIAG_START)
+        c.mem[0x135c] = 3
+        c.mem[0x1200:0x1220] = b"D" * 32
+        c.mem[0x9d] = 0xff
+        c.cc |= C
+        for _ in range(140):
+            c.run(labels["mark_dirty"])
+        self.assertEqual(c.mem[0x9d], 0xfd)
+        self.assertTrue(c.cc & C)
+        self.assertEqual(c.mem[DIAG_START], 127)
+        c.mem[0x9d] = 0
+        c.mem[0xd5] = 21
+        saved = c.a,c.b,c.x,c.cc,c.sp
+        for _ in range(140):
+            c.run(labels["service"])
+            self.assertEqual(c.queued(), b"")
+        self.assertEqual(c.mem[DIRTY], 1)
+        self.assertEqual((c.a,c.b,c.x,c.cc,c.sp), saved)
+        c.mem[0xd5] = 0
+        c.run(labels["service"])
+        frames=c.queued()
+        self.assertEqual(len(frames), FRAME_LENGTH+DIAG_FRAME_LENGTH)
+        self.assertEqual(decode(frames[:52]).characters,b"D"*32)
+        diag=frames[52:]
+        self.assertEqual(diag[:8],MESSAGE_HEADER+bytes((0,2)))
+        self.assertEqual(diag[8+DIAG_FIELDS.index("d5")],127)
+        self.assertEqual(diag[8+DIAG_FIELDS.index("mark")],127)
+        self.assertEqual(c.mem[DIAG_START:DIRTY],bytes(len(DIAG_FIELDS)))
+        c.drain()
+        c.mem[HOLD]=0
+        c.run(labels["mark_dirty"])
+        c.run(labels["service"])
+        self.assertEqual(c.queued(),b"")
+        c.mem[0x135c]=1
+        c.run(labels["service"])
+        self.assertEqual(c.queued(),b"")
+        c.mem[0x135c]=3
+        c.run(labels["service"])
+        self.assertEqual(len(c.queued()),FRAME_LENGTH+DIAG_FRAME_LENGTH)
+        self.assertEqual(c.queued()[52+8+DIAG_FIELDS.index("sendoff")],1)
+
+    def test_rebuilds_and_application_boundaries(self):
+        for scheduler, diagnostic, expected in (
+                ("rx-quiet", False, "46c89533ee200d30efef65bd1fccf6da038008c17d9d55be31f1e758f65581f8"),
+                ("rx-quiet", True, "d0ab3753826ebc002b826cf0d9b2ff73709ac1ea77b876397db2c072da7a000d"),
+                ("r5", False, "ff0a98682d500afeceadc8e9ba6bd21bbeac2fb9d0f6d3275fb954cbc2a0f25b"),
+                ("r6", False, "6a04e3ff9170bc3e011e95f62e7964bb8a063e8ff5473cc1735fdf811f44a7cb"),
+                ("r7", False, "721e716366cb2c92f3bd86d31b7b2397366686c0bf9924374a4dd6153fae0cad"),
+                ("r8", False, "d90e372c9637c7db76c5edc3ec7ed2272d8ca1708f1e9f8766947f1b708fd925")):
+            with self.subTest(revision=scheduler, diagnostic=diagnostic):
+                rom, _, changes = patched_image(self.original, scheduler=scheduler, diagnostic=diagnostic)
+                packed = repackage(self.update, self.original, rom)
+                self.assertEqual(digest(packed), expected)
+                update = parse_update(packed)
+                self.assertEqual(update.pages, list(range(8, 16)))
+                self.assertEqual(image(update), rom)
+                self.assertEqual(crc(rom), 0)
+                self.assertEqual(rom[0x7f30:0x7fea], self.original[0x7f30:0x7fea])
+                self.assertEqual(rom[0x7fec:], self.original[0x7fec:])
+                if scheduler == "r8":
+                    self.assertEqual(len(update.blocks), 826)
+                    self.assertEqual(rom[0x7fea:0x7fec], bytes.fromhex("bc de"))
+                    self.assertEqual(digest(rom), "18d835d66099c8b72cd1cdf1b43e6cb68813750582b569934760a988e3720bcb")
+                    prior, _, _ = patched_image(self.original, scheduler="r7")
+                    allowed = {a+i for a,n in ((0xd302,18),(0xdf28,3),(0xe340,316),(0xe520,305),(0xffea,2))
+                               for i in range(n)}
+                    changed = {0x8000+i for i,(a,b) in enumerate(zip(prior,rom)) if a!=b}
+                    self.assertTrue(changed <= allowed)
+                if scheduler == "r7":
+                    self.assertEqual(len(update.blocks), 816)
+                    self.assertEqual(rom[0x7fea:0x7fec], bytes.fromhex("e0 76"))
+                if scheduler == "r6":
+                    self.assertEqual({a for a, _, _ in changes},
+                                     {0x804a, 0x80eb, 0x8008, 0xd746, 0xded1, 0xe210, 0xe340, 0xffea})
+                    self.assertEqual(len(update.blocks), 811)
+
+    def test_r7_scanner_contract_and_interrupt_boundaries(self):
+        rom, labels, changes = patched_image(self.original, scheduler="r7")
+        prior, _, _ = patched_image(self.original, scheduler="r6")
+        self.assertEqual(digest(rom), "6973b1c1fae9d846ee17afdf705950e1357897fb546a541cb95d447b9b33d57f")
+        allowed = {addr+i for addr, old, new in changes
+                   if addr in (0xd302, 0x9d19, 0xe480, 0xe500, 0xffea) for i in range(len(new))}
+        self.assertFalse({0x8000+i for i, (a,b) in enumerate(zip(prior, rom)) if a != b} - allowed)
+
+        class Notes(CPU):
+            inject = None
+
+            def fetch(self):
+                if self.pc == self.inject:
+                    self.inject = None
+                    if self.cc & I:
+                        raise AssertionError("injection during masked instruction")
+                    self.mem[self.slot] = 0x80
+                    self.mem[0x9f] |= self.request
+                if self.pc == 0x6000:
+                    self.events.append((self.get_word(0x83), self.mem[0xc9], self.mem[0xca],
+                                        self.a, self.b, self.cc & I))
+                    self.x, self.a, self.b = 0x4000, 0xff, (self.b + 1) & 255
+                return super().fetch()
+
+        for base, mask in ((0x78ee, 1), (0x796e, 2)):
+            c = Notes(rom)
+            c.put_word(0xc5, 0x6000)
+            c.mem[0x6000] = 0x39  # RTS
+            c.request = mask
+            c.mem[base-1] = c.mem[base+128] = 0x55
+            for slots in ([], list(range(128)), [1, 10, 21, 31, 63, 64, 126, 127]):
+                expected, c.events = [], []
+                c.x, c.b = base-1, 0x62
+                for j, index in enumerate(slots):
+                    value = 0x80 if index % 3 == 0 else index
+                    c.mem[base+index] = value
+                    expected.append((base+index, index, value & 127, value & 127, 0x62+j, 0))
+                c.run(0xd302)
+                self.assertEqual(c.events, expected)
+                self.assertEqual((c.x, c.get_word(0x83), c.a, c.mem[0xc9], c.b, c.sp),
+                                 (base+127, base+127, 128, 128, 0x62+len(slots), 0x17ff))
+                self.assertEqual(c.mem[base-1:base+129], b"U" + bytes(128) + b"U")
+
+            for arrival in (labels["claim"], labels["dispatch"], 0x6000):
+                c.events, c.inject, c.slot = [], arrival, base+62
+                c.x, c.mem[c.slot], c.mem[0x9f] = base-1, 100, 0
+                c.run(0xd302)
+                before = arrival == labels["claim"]
+                self.assertEqual(c.mem[0x9f], mask)
+                self.assertEqual(c.mem[c.slot], 0 if before else 0x80)
+                c.x = base-1
+                c.run(0xd302)
+                self.assertEqual([event[2] for event in c.events], [0] if before else [100, 0])
+                self.assertEqual(c.mem[c.slot], 0)
+                self.assertEqual(c.sp, 0x17ff)
+
+            # Same callback injection on the native scanner reproduces
+            # the destructive post-callback clear with a live request bit.
+            native = Notes(self.original)
+            native.put_word(0xc5, 0x6000)
+            native.mem[0x6000] = 0x39
+            native.events, native.inject, native.slot = [], 0x6000, base+62
+            native.request, native.x, native.mem[native.slot] = mask, base-1, 100
+            native.run(0xd302)
+            self.assertEqual((native.mem[0x9f], native.mem[native.slot]), (mask, 0))
+            native.x = base-1
+            native.run(0xd302)
+            self.assertEqual([event[2] for event in native.events], [100])
+
+    def test_r7_edit_handoff(self):
+        rom, labels, _ = patched_image(self.original, scheduler="r7")
+        for notes in (0, 1, 2, 3, 4):
+            for edit in (0, 2, 4, 6):
+                for free in (255, 256):
+                    for timed in (0, 1):
+                        c = CPU(rom)
+                        c.mem[0xd2d0:0xd2d4] = bytes.fromhex("7c 60 00 39")  # count dispatches
+                        c.mem[0x9e], c.mem[0x9f], c.mem[0xab], c.mem[0x12d2] = 1, notes, edit, timed
+                        c.put_word(0x94, free)
+                        c.run(labels["after_tone_a"])
+                        dispatch = bool(notes & 3 and edit & 2 and free >= 256 and not timed)
+                        self.assertEqual((c.mem[0x6000], c.mem[0x9e], c.sp), (int(dispatch), 3, 0x17ff))
+
+    def test_routed_tick_deferral_wrap_and_native_reselection(self):
+        rom, labels, _ = patched_image(self.original, scheduler="r6")
+        c = CPU(rom)
+        c.mem[0x135c] = 2
+        c.mem[0xd8] = 0xf1
+        c.mem[QUEUE_END_ORIGINAL] = 0xa5
+        c.put_word(0x90, DIRTY - 1)
+        c.put_word(0x92, DIRTY - 1)
+        c.run(labels["mark_dirty"])
+        saved = c.a, c.b, c.x, c.sp
+        for addr, value in ((0x9d, 1), (0x9d, 128), (0x9f, 1), (0x9f, 2),
+                            (0xab, 1), (0xac, 1), (0xaf, 1), (0xd5, 21)):
+            c.mem[addr] = value
+            for _ in range(150):
+                c.run(labels["tick"])
+            self.assertEqual(c.queued(), b"")
+            self.assertEqual(c.mem[DIRTY], 1)
+            self.assertEqual(c.mem[0xd8], 0xf1)
+            c.mem[addr] = 0
+        c.put_word(0x94, FRAME_LENGTH)
+        c.run(labels["tick"])
+        self.assertEqual(c.queued(), b"")
+        c.put_word(0x94, QUEUE_FREE)
+        c.run(labels["tick"])
+        self.assertEqual((c.a, c.b, c.x, c.sp), saved)
+        self.assertEqual(c.tick_calls, 1202)
+        self.assertEqual(c.mem[0xd8], 0)
+        self.assertEqual(c.get_word(0x94), QUEUE_FREE - 53)
+        frame = c.queued()
+        self.assertEqual(frame[0], 0xf5)
+        self.assertIsNotNone(decode(frame[1:]))
+        c.run(0xdf15)
+        c.run(0xdf15)
+        self.assertEqual(c.queued(), frame + b"\xf1")
+        for b in c.queued():
+            c.mem[0x11] |= 0x20
+            c.run(0xd735)
+            self.assertEqual(c.mem[0x13], b)
+        self.assertEqual(c.get_word(0x94), QUEUE_FREE)
+        self.assertEqual(c.mem[QUEUE_END_ORIGINAL], 0xa5)
+
+    def test_routed_late_activity_retries_latest_without_selector_leak(self):
+        rom, labels, _ = patched_image(self.original, scheduler="r6")
+        for addr, flag in ((0x9f, 1), (0x9d, 128)):
+            class LateActivity(CPU):
+                inject = True
+
+                def fetch(self):
+                    if self.inject and self.pc == labels["preflight"]:
+                        self.mem[addr] |= flag
+                        self.inject = False
+                    return super().fetch()
+
+            c = LateActivity(rom)
+            c.mem[0x135c] = 2
+            c.mem[0xd8] = 0xf9
+            c.mem[DIRTY] = 1
+            c.run(labels["tick"])
+            self.assertFalse(c.inject)
+            self.assertEqual(c.queued(), b"")
+            self.assertEqual(c.mem[0xd8], 0xf9)
+            self.assertEqual(c.mem[VALID], 0)
+            c.mem[addr] = 0
+            c.mem[0x1200] = 65
+            c.run(labels["tick"])
+            self.assertEqual(decode(c.queued()[1:]).characters[0], 65)
+            c.drain()
+            c.run(labels["mark_dirty"])
+            for _ in range(HOLD_TICKS + 2):
+                c.run(labels["tick"])
+            self.assertEqual(c.queued(), b"")
 
     def test_packing_roundtrip(self):
         rng = random.Random(324)

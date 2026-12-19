@@ -11,6 +11,7 @@ assert(#raw==region.size)
 for i=1,#raw do region:write_u8(i-1,raw:byte(i)) end
 assert(space:read_u16(0xfffe)==0xe1e0)
 machine:soft_reset()
+if os.getenv("MKS70_ECHO_AUDIT") then dofile(os.getenv("MKS70_ECHO_AUDIT")) end
 
 local function dump(a,n,mask)
  local t={}
@@ -46,7 +47,19 @@ for _,a in ipairs({0x1305,0x1340,0x12b2}) do
   if emu.time()>=15.5 then log_byte("EDIT",o,d) end
  end)
 end
+local phase=os.getenv("MKS70_PHASE_ONLY")=="1"
+local function slot(kind,o,d)
+ if phase and emu.time()>=16 and emu.time()<19 then
+  print(string.format("SLOT %.9f %s %04x %02x %04x",emu.time(),kind,o,d,cpu.state.PC.value))
+ end
+end
+if phase then
+ _G.note_read=space:install_read_tap(0x78ee,0x79ed,"note_read",function(o,d,m)
+  if d~=0 then slot("R",o,d) end
+ end)
+end
 tap(0x78ee,0x79ed,"stress_notes",function(o,d,m)
+ slot("W",o,d)
  if emu.time()>=15.5 and (d==100 or d==128) then log_byte("NOTE",o,d) end
 end)
 for _,a in ipairs({0x781c,0x7892,0x783e,0x78b4}) do
@@ -76,7 +89,7 @@ local framing=emu.item(assert(out.items["0/m_rcv_framing_error"]))
 _G.stress_wire=coroutine.wrap(function()
  emu.wait(8.5)
  local prev=count:read(0)
- while emu.time()<36.9 do
+ while emu.time()<(phase and 18.95 or 36.9) do
   emu.wait(0.000016)
   local cur=count:read(0)
   if prev==8 and cur==0 then
@@ -85,7 +98,16 @@ _G.stress_wire=coroutine.wrap(function()
   prev=cur
  end
 end)
-_G.stress_wire()
+if not phase or os.getenv("MKS70_PRIORITY_TRACE")=="1" then _G.stress_wire() end
+if os.getenv("MKS70_PRIORITY_TRACE")=="1" and space:read_u16(0xd302)==0x7d16 then
+ -- Times before the first protected instruction, during scans,
+ -- while parked and on resuming the interrupted display.
+ for _,addr in ipairs({0xe540,0xe558,0xe56a,0xe577,0xe578,0xe590,0xe5da,0xe61d,0xe476,0xe630,0xe641}) do
+  _G.stress_taps[#_G.stress_taps+1]=space:install_read_tap(addr,addr,"priority"..addr,function(o,d,m)
+   print(string.format("PRIO %.9f %04x %04x %02x",emu.time(),o,space:read_u16(0x94),space:read_u8(0xd8)))
+  end)
+ end
+end
 
 local configured=false
 local last=""
@@ -147,4 +169,4 @@ _G.stress_panel=coroutine.wrap(function()
  press(":SCAN2","Enter")
  print(string.format("DUMP_RETURN %.9f %s",emu.time(),text_screen()))
 end)
-_G.stress_panel()
+if os.getenv("MKS70_PHASE_ONLY")~="1" then _G.stress_panel() end

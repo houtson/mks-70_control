@@ -172,6 +172,8 @@ def main():
     parser.add_argument("--mode", choices=("stock", "vecoven", "echo"), default="echo")
     parser.add_argument("--mame-bin", default=None,
                         help="MAME executable (defaults to local patched build if present)")
+    parser.add_argument("--r8-preview", action="store_true", help="test raw r8 ROM without generating SysEx")
+    parser.add_argument("--r7-preview", action="store_true", help="test raw r7 ROM without generating SysEx")
     parser.add_argument("--echo-syx", type=Path,
                         help="test a saved experimental application instead of regenerating it")
     parser.add_argument("--midi-port-test", action="store_true",
@@ -182,6 +184,8 @@ def main():
     clocks.add_argument("--expect-stall", "--no-sci-override", action="store_true",
                         help="negative control: expect legacy MAME to stall with external SCI clock")
     args = parser.parse_args()
+    if (args.r7_preview or args.r8_preview) and (args.r7_preview == args.r8_preview or args.mode != "echo" or args.echo_syx is not None):
+        parser.error("choose one preview, which needs echo mode and no package")
     if args.echo_syx is not None and args.mode != "echo":
         parser.error("--echo-syx requires --mode echo")
     if args.midi_port_test and (args.mode != "echo" or args.diagnostic_sci_override or args.expect_stall):
@@ -209,7 +213,7 @@ def main():
             rom = bytes(image(parse_update(syx)))
             if args.mode == "echo":
                 if args.echo_syx is None:
-                    rom, _, _ = patched_image(rom)
+                    rom, _, _ = patched_image(rom, scheduler="r8" if args.r8_preview else "r7" if args.r7_preview else "r3")
                 else:
                     rom = bytes(image(parse_update(args.echo_syx.read_bytes())))
                     print(f"Testing saved experimental application: {args.echo_syx}")

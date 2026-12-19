@@ -42,9 +42,21 @@ tap(0x13,0x13,"endurance_tx",function(o,d,m)
   if d==0xf0 then print(string.format("TX_SCREEN %.9f %s",emu.time(),screen())) end
  end
 end)
+local trace_claims=os.getenv("MKS70_CLAIM_TRACE")=="1"
 tap(0x78ee,0x79ed,"endurance_note",function(o,d,m)
  if emu.time()>=12 and emu.time()<finish and (d==100 or d==128) then record("NOTE",o,d) end
+ if trace_claims and d==0 and emu.time()>=12 then
+  record("CLEAR",o,space:read_u8(o))
+ end
 end)
+if trace_claims then
+ local pc=tonumber(os.getenv("MKS70_CLAIM_PC"),16)
+ tap(0xca,0xca,"claim_value",function(o,d,m)
+  if emu.time()>=12 and cpu.state.PC.value==pc then
+   print(string.format("HANDLER %.9f %04x %02x %02x",emu.time(),space:read_u16(0x83),space:read_u8(0xc9),d))
+  end
+ end)
+end
 for _,a in ipairs({0x782e,0x78a4,0x781c,0x7892,0x783e,0x78b4}) do
  tap(a,a,"endurance_perf_"..a,function(o,d,m)
   if emu.time()>=12 and emu.time()<finish then record("PERF",o,d) end

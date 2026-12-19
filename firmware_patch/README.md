@@ -1,10 +1,18 @@
 # Experimental MKS-70 3.24 display echo
 
-**Revision 4 is the current experimental application:** `mks70_324_display_echo_r4_EXPERIMENTAL.syx`. It retains r3's deduplication, queue guard and SEND/OFF–ON resynchronisation, and adds the tested quiet-input scheduler. Older experimental copies are retained only for regression and comparison; use r4 for the next bench test. No forced display-update timeout is added: the remote screen is deliberately lower priority than MIDI activity.
+See the [r8 rack procedure](../docs/12-r8-rack-test.md) for the application upload, recovery and two separate live tests. **R8 is a potential candidate.** Both tests passed and Paul reported no hanging notes or noticeable delays. See the [firmware handover for future Vecoven releases](../docs/13-r8-firmware-handover.md).
 
-**Not hardware-tested. Do not install on a working instrument until the patch has been bench-validated.** This is a locally generated modification to the user's copy of the MKS-70 3.24 Flash application, not a Vecoven release. Never use it on a JX-10, with 4.x/PWM firmware, or as a bootloader update. Keep the original application and a complete patch/tone/bank backup. The utility does not transmit MIDI or program hardware.
+**R8 is installed for bench testing.** It pauses private display traffic for pending notes and resumes the same snapshot. The [r8 investigation and build manifest](../docs/11-r8-display-preemption.md) describe the unchanged external protocol, saturated timing differences and receiver gap risk. Inspect with `python3 -B firmware_patch/display_echo.py --inspect --revision 8`. Extended hardware use and measured audio latency remain open.
 
-## Reverse-engineering findings
+**r7 is an offline experimental candidate.** The [note investigation and build manifest](../docs/10-r7-note-release.md) cover the protected claim, unchanged r6 routing, full MAME comparison, saturated running-status differences and latency during private transmission. Inspect with `python3 -B firmware_patch/display_echo.py --inspect --revision 7`. No physical validation or performance clearance.
+
+**Research hold, 19 December 2026. Do not flash r5 or r6.** The owner has tested r4 and r4D on the rack. Both omit the internal MIDI Out selector before private SysEx. The [routing and note audit](../docs/09-display-routing-audit.md) supersedes earlier bench recommendations. It gives the measured limitations, package manifest and controlled validation plan. The original application, r4, r4D and bootloader are preserved.
+
+The local `mks70_324_display_echo_r6_EXPERIMENTAL_UNVALIDATED.syx` uses the native selector after checking space for 53 bytes. It runs only on the foreground display tick and keeps indefinite deferral. Both recorded sequences pass the logical routing test. Saturated traffic exposed additional unreleased gates, so this is an offline research build. The separate scan control exists only in MAME. Inspect without writing using `python3 -B firmware_patch/display_echo.py --inspect --revision 6`. Building requires an explicit unused output path and never transmits MIDI.
+
+These experiments target only the pinned MKS-70 Flash 3.24 application. Never use them on a JX-10, 4.x/PWM system or as a bootloader update. Keep a complete Patch, Tone and bank backup and the original application. These are local modifications without Vecoven release status.
+
+## Earlier r4 reverse-engineering findings
 
 Addresses below are 63B01 CPU addresses in the application ROM (0x8000–0xffff). They are specific to the exact input SHA-256 pinned in the script.
 
@@ -87,7 +95,7 @@ The generator validates source identity, update checksums, flash pages, firmware
 
 ## Before bench flashing
 
-1. Confirm the synth actually has the Super JX Flash module and bootloader 1.02, not an EPROM-only installation. Back up memory and confirm a recovery upload of the original application is possible. Do not flash the bootloader.
+1. Confirm the installed Super JX Flash module and working loader. The local 1.02 boot file is an offline reference. The owner recorded MKS 1.04 on this rack. Back up memory and confirm a recovery upload of the original application is possible. Do not flash the bootloader.
 2. If possible, execute the full application in a 6301 emulator or use a spare Flash module first. The focused software tests execute the injected instructions and the original MIDI queue producer and transmit interrupt, including wraparound at the reduced buffer boundary. Display/timer service routines are stubbed and no asynchronous interrupts or hardware timing are simulated; this is not an emulation of the whole instrument.
 3. Stress the reduced 335-byte MIDI queue with bulk transfers and sustained MIDI traffic. Compare initial stock display against the 32-character snapshots, navigate recall/edit/MIDI/write menus and test rapid slider/alpha-dial edits. Test cursor flags independently, special characters and SEND/OFF behaviour. Test every key mode, arpeggiator, MIDI clock, bulk dump, bank changes and long-play operation; verify no lost/stuck notes, corruption, crashes or excessive MIDI latency. Check CRC and original update recovery before enabling routine use.
 
@@ -205,3 +213,26 @@ ordinary traffic endurance passed; absolute full-rate priority and
 acoustic equivalence remain unproven. See the detailed
 [MAME endurance results](../mame/README.md#30-minute-midi-endurance-and-realtime-validation).
 No firmware binary was changed or flashed.
+
+## r4D diagnostic-only application (D-004, 19 December 2026)
+
+**Not a fix or a production release. Do not flash automatically.** The saved r4 image remains byte-identical. The diagnostic file is separately generated from the pinned 3.24 source (or regenerate with):
+
+```sh
+python3 -B firmware_patch/build_diagnostic.py --output firmware_patch/mks70_324_display_echo_r4D_DIAGNOSTIC_UNVALIDATED.syx
+python3 -B mame/diagnostic_regression.py firmware_patch/mks70_324_display_echo_r4D_DIAGNOSTIC_UNVALIDATED.syx
+```
+
+r4D retains the exact r4 52-byte display protocol, marks/captures/deduplicates at the same native hooks, and does not remove any receive-idle guard or add a forced timeout. It reserves twelve additional bytes from the verified MIDI queue tail ($1620–$162B), adjusting both exclusive wrap boundaries and the initial free count; the usable ring is 323 rather than 335 bytes. The existing snapshot addresses are unchanged. Saturating seven-bit counters (127 means 127 or more) count original display entry calls, capture attempts, deduplication, each deferral reason, SEND-off and periodic ticks. They use INC/BPL/DEC so the mark hook's original carry and A are preserved. No ISR or bootloader changes. No extra query parser or unsolicited diagnostic-only traffic.
+
+A successful changed display snapshot is followed by a 21-byte private diagnostic message, only when the original quiet guards permit both frames and there is space for all 73 bytes. The counters are reset after reporting. Thus the next successful Patch recall reports accumulated behaviour since the preceding successful snapshot, even if IPR echoes were suppressed. If no further display snapshot ever succeeds, no diagnostic report will be emitted; use other hardware observation in that case. The extra instrumentation and ~6.7 ms per report can change scheduling, which is why this is an isolated bench diagnostic, not a permanent firmware recommendation.
+
+```
+F0 7D 4D 4B 53 01 cc 02 [12 seven-bit counters] F7
+```
+
+Counter order: mark, capture, dedup, activity (9D bit 7), AB, AC, D5, hold, queue-not-empty, free, SEND-off, tick. Counts describe the first blocking guard reached on each service attempt, not necessarily all simultaneous reasons. Native capture summary now decodes command 02 separately from command 01 (ordinary display); raw packet data is preserved.
+
+Final diagnostic package SHA-256: `d0ab3753826ebc002b826cf0d9b2ff73709ac1ea77b876397db2c072da7a000d`; ROM SHA-256: `df1fda243676ee8092d41c29c86a087e22c5560d36291661dca50f41e4199210`; full ROM CRC residue 0000. Application pages 8–15 only, version/vectors and bootloader unchanged. The earlier diagnostic iteration coalesced an additional immediate-recall IPR and was retired in local test data; this iteration passed both functional and full-bank stress fixtures with 42/222 native SysEx frames respectively byte-identical to stock, 80/80 paced edits, all note/performance transitions and no duplicate display snapshots. The stress test had only 11 free bytes at worst (323 total); do not use for normal performance or layered MIDI experiments. The isolated native diagnostic replay is the intended hardware procedure.
+
+See [D-004 investigation](../docs/08-mks-70-display-output-research.md) for controlled fault tests. No physical diagnostic flash or electrical output measurement has been performed.

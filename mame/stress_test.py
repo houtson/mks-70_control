@@ -13,7 +13,7 @@ from functional_test import (HERE, APPLICATION, APP_HASH, EXPERIMENT, R3_HASH,
                              crc, digest, image, parse_update, require,
                              midi_file, tone_record, patch_record, bld, ipr, pc,
                              sysex_frames, parse, decode, DISPLAY_PREFIX, ROLAND_PREFIX,
-                             load_test_rom, SCHEDULERS)
+                             load_test_rom, SCHEDULERS, private_frames)
 
 GROUPS = 160
 DUMP_GROUPS = 80
@@ -59,27 +59,36 @@ def fixture(*, full_rate_offset=0.0):
     return events
 
 
-def run(exe, mode, events, *, scheduler="r3", log_suffix=""):
-    rom=load_test_rom(mode,scheduler)
+def run(exe, mode, events, *, scheduler="r3", log_suffix="", diagnostic=None, logdir=None, audit=False, phase_only=False, priority_trace=False):
+    rom=image(parse_update(diagnostic.read_bytes())) if diagnostic else load_test_rom(mode,scheduler)
     with tempfile.TemporaryDirectory(prefix="mks70-stress-") as directory:
         tmp=Path(directory)
         (tmp/"app.bin").write_bytes(rom)
         midi_file(tmp/"input.mid",events)
         env=dict(os.environ,SDL_VIDEODRIVER="dummy",MKS70_FUNCTIONAL_ROM=str(tmp/"app.bin"))
+        env["MKS70_PHASE_ONLY"]="1" if phase_only else "0"
+        if priority_trace:
+            env["MKS70_PRIORITY_TRACE"]="1"
+        if audit:
+            env.update(MKS70_ECHO_AUDIT=str(HERE/"echo_audit.lua"), MKS70_AUDIT_END="37")
         cmd=[str(exe),"mks70","-bios","v108","-rompath",str(HERE),
              "-noreadconfig","-cfg_directory",str(tmp/"cfg"),
              "-nvram_directory",str(tmp/"nvram"),"-video","none","-sound","none",
-             "-nothrottle","-skip_gameinfo","-seconds_to_run","37",
+             "-nothrottle","-skip_gameinfo","-seconds_to_run","19" if phase_only else "37",
              "-autoboot_delay","1","-autoboot_script",str(HERE/"stress_test.lua"),
              "-midiin",str(tmp/"input.mid")]
         proc=subprocess.run(cmd,cwd=tmp,env=env,capture_output=True,text=True,timeout=120)
-    log=HERE/"local"/f"stress-{mode if scheduler == 'r3' else scheduler}{log_suffix}-last.log"
+    log=(logdir or HERE/"local")/f"stress-{'diagnostic' if diagnostic else mode if scheduler == 'r3' else scheduler}{log_suffix}-last.log"
     log.parent.mkdir(exist_ok=True)
     log.write_text(proc.stdout+"\n--- STDERR ---\n"+proc.stderr)
     require(proc.returncode==0 and "CONFIGURED" in proc.stdout and
-            "DUMP_REQUEST" in proc.stdout and "error in" not in proc.stderr.lower(),
-            f"MAME/Lua failed: {log}")
-    return proc.stdout.splitlines()
+            (phase_only or "DUMP_REQUEST" in proc.stdout) and "error in" not in proc.stderr.lower(),
+            f"MAME/Lua failed ({proc.returncode}): {log}")
+    lines = proc.stdout.splitlines()
+    if scheduler in ("selector", "r5", "r6", "r7", "r8", "scan"):
+        from module_route import check_routed
+        check_routed([(float(t),int(v,16)) for t,_,v in parse(lines,"TX")], priority=scheduler=="r8")
+    return lines
 
 
 def window(rows, start, end):
@@ -126,7 +135,7 @@ def wire_rate(rx,start,end,length):
     return median
 
 
-def check(mode,lines,events):
+def check(mode,lines,events,*,diagnostic=False,priority=False):
     rx=[(float(t),int(v,16)) for t,a,v in parse(lines,"RX")]
     want=b"".join(m for _,m in events)
     require(bytes(v for _,v in rx)==want, f"{mode}: MIDI RDR mismatch")
@@ -149,7 +158,7 @@ def check(mode,lines,events):
     require(all(e==0 for _,_,e in wire),"MIDI Out UART framing error")
     require(bytes(v for _,v in tx)==bytes(v for _,v,_ in wire),
             f"{mode}: entire serial output differs from SCI TDR")
-    frames=sysex_frames(tx)
+    frames=sysex_frames(tx,priority=priority)
     native=[f for f in frames if f.data.startswith(ROLAND_PREFIX)]
     bulk=[f for f in native if f.data[2]==0x37]
     # Vecoven's BLD tone sender uses the first 11 bytes as name data;
@@ -225,8 +234,8 @@ def check(mode,lines,events):
     print(f"PASS {mode}: {len(ids)} recalled patches, {len(recall)} PGR/APR frames; "
           f"flood coalesced {len(flood)}/40 recall requests and reached the final one")
 
-    capacity=335 if mode=="echo" else 384
-    limit=0x162c if mode=="echo" else 0x165d
+    capacity=(323 if diagnostic else 335) if mode=="echo" else 384
+    limit=(0x1620 if diagnostic else 0x162c) if mode=="echo" else 0x165d
     q=parse(lines,"QWRITE")
     free=[int(v,16) for t,a,v in q if int(a,16)==0x94]
     for t,a,v in q:
@@ -242,8 +251,8 @@ def check(mode,lines,events):
     print(f"PASS {mode}: queue min free {min(free)}/{capacity} (every count write), "
           f"{wraps} write-pointer wraps, drained")
 
-    display=[f for f in frames if f.data.startswith(DISPLAY_PREFIX)]
-    require(len(native)+len(display)==len(frames),"unexpected SysEx family")
+    display,diag=private_frames(frames,diagnostic)
+    require(len(native)+len(display)+len(diag)==len(frames),"unexpected SysEx family")
     if mode=="echo":
         obs={float(t):bytes.fromhex(v) for t,v in parse(lines,"TX_SCREEN")}
         previous=None
@@ -273,6 +282,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mame-bin",type=Path,default=HERE/"local/mame-mks70")
     parser.add_argument("--scheduler", choices=SCHEDULERS, default="r3")
+    parser.add_argument("--audit", action="store_true", help="record stack, tail RAM and execution taps")
     parser.add_argument("--full-rate-offset-ms", type=float, default=0,
                         help="delay the full-rate burst by 0–20 ms to vary scheduler phase")
     args=parser.parse_args()
@@ -283,8 +293,19 @@ def main():
     results={}
     for mode in ("vecoven","echo"):
         print(f"Running {mode} full-bank and full-rate stress fixture...",flush=True)
-        lines=run(args.mame_bin.resolve(),mode,events,scheduler=args.scheduler if mode=="echo" else "r3",log_suffix=suffix)
-        results[mode]=check(mode,lines,events)
+        lines=run(args.mame_bin.resolve(),mode,events,scheduler=args.scheduler if mode=="echo" else "r3",log_suffix=suffix,audit=args.audit)
+        results[mode]=check(mode,lines,events,priority=mode=="echo" and args.scheduler=="r8")
+        if args.scheduler in ("r7", "r8"):
+            from voice_phase import gates
+            tx = [(float(t), int(b, 16)) for t, _, b in parse(lines, "TX")]
+            for start, end in ((16, 18.95), (24, 28.1), (34, 36.9)):
+                counts, active = gates(tx, start, end)
+                on, off = (sum(n for k, n in counts.items() if k[1] == op) for op in (0xc0, 0xd0))
+                print(f"VOICE {mode} at {end}s: {on} starts, {off} releases, {len(active)} active")
+                if mode == "echo":
+                    require(not active, f"{args.scheduler} gate left open at {end}s")
+                    if start == 34:
+                        require(on == off == 2 * PACED_GROUPS, "missing paced board commands")
     original,modified=results["vecoven"],results["echo"]
     require(original["native"]==modified["native"],
             "native Roland output differs from original 3.24")
