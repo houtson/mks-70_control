@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>MKS-70 Tone Programmer</title>
-  <link rel="stylesheet" href="./panel.css?v=7">
-  <link rel="stylesheet" href="./rack.css?v=7">
-  <script type="module" src="./panel.mjs?v=8"></script>
+  <link rel="stylesheet" href="./panel.css?v=12">
+  <link rel="stylesheet" href="./rack.css?v=8">
+  <link rel="stylesheet" href="./charcoal.css?v=3">
+  <script type="module" src="./panel.mjs?v=13"></script>
 </head>
 <body>
   <main>
@@ -15,9 +16,12 @@
       <div>
         <p class="model"><span class="rack-model">Roland MKS-70</span><span class="rack-firmware">Vecoven 3.x</span></p>
         <h1 id="panel-title">Tone Programmer</h1>
-        <nav id="test-panel-links" aria-label="Test panels"><a class="bench-link" href="./?engine=shared">Shared-engine full panel</a><a class="bench-link" href="./cutoff/">Cutoff test</a></nav>
+        <nav id="test-panel-links" aria-label="Panel versions"><a class="bench-link" href="./?engine=shared">Shared-engine full panel</a><a class="bench-link" href="./cutoff/">Cutoff test</a></nav>
       </div>
-      <button id="connect" class="primary">Enable Web MIDI</button>
+      <div class="header-actions">
+        <a id="panel-theme" class="bench-link" href="./?theme=charcoal">Charcoal panel</a>
+        <button id="connect" class="primary">Enable Web MIDI</button>
+      </div>
     </header>
     <section class="connection" aria-label="MIDI setup">
       <label>MIDI output<select id="midi-out"><option value="">Select interface output</option></select></label>
@@ -27,19 +31,93 @@
       <p id="status" role="status">Enable MIDI to find your interface. Panel controls can be moved offline.</p>
     </section>
 
+    <section class="remote-display" aria-labelledby="remote-display-title">
+      <div class="remote-display-head">
+        <h2 id="remote-display-title">MKS-70 Remote Display</h2>
+        <span id="remote-display-status" data-state="disconnected" role="status">Disconnected</span>
+      </div>
+      <div class="remote-display-glass">
+        <div id="remote-display-screen" role="img" aria-label="No rack display received"></div>
+      </div>
+      <div class="remote-display-meta">
+        <span id="remote-display-channel">Control channel —</span>
+        <span id="remote-display-updated">No update yet</span>
+        <a class="bench-link" href="./capture/" target="_blank" rel="noopener">Capture notebook</a>
+        <a class="bench-link" href="./feedback-test/" target="_blank" rel="noopener">Feedback test</a>
+      </div>
+    </section>
+
     <div class="workbench">
       <div id="controls" aria-label="Tone controls"></div>
       <aside>
-        <section class="display" aria-label="Edit display">
-          <div id="panel-indicators" hidden aria-hidden="true"><span><i id="led-a"></i>A</span><span><i id="led-b"></i>B</span><i id="led-activity"></i></div>
-          <div class="display-top"><span id="display-target">TONE A</span><span id="display-state">PANEL</span></div>
-          <h2 id="display-parameter">Filter · Cutoff</h2>
-          <div id="display-values"></div>
-          <div id="display-tracks" aria-hidden="true"></div>
-          <p id="track-key" hidden><span><i aria-hidden="true"></i> Panel</span><span><i aria-hidden="true"></i> Tone</span></p>
-          <p id="display-hint"></p>
-          <p id="display-names" hidden></p>
-        </section>
+        <div id="display-console">
+          <section class="display" id="oled" aria-label="Panel display">
+            <div id="edit-display">
+              <div id="panel-indicators" hidden aria-hidden="true"><span><i id="led-a"></i>A</span><span><i id="led-b"></i>B</span><i id="led-activity"></i></div>
+              <div class="display-top"><span id="display-target">TONE A</span><span id="display-state">PANEL</span></div>
+              <h2 id="display-parameter">Filter · Cutoff</h2>
+              <div id="display-values"></div>
+              <div id="display-tracks" aria-hidden="true"></div>
+              <p id="track-key" hidden><span><i aria-hidden="true"></i> Panel</span><span><i aria-hidden="true"></i> Tone</span></p>
+              <p id="display-hint"></p>
+              <p id="display-names" hidden></p>
+            </div>
+            <div id="recall-display" hidden>
+              <div class="display-top"><span id="recall-title"></span><span id="recall-current"></span></div>
+              <ul id="recall-list" aria-label="Nearby slots"></ul>
+              <span id="recall-highlight" class="visually-hidden" aria-live="polite"></span>
+            </div>
+            <div id="parameter-display" hidden>
+              <div class="display-top"><span id="parameter-title"></span><span id="parameter-source"></span></div>
+              <ul id="parameter-list" aria-label="Editable parameters"></ul>
+            </div>
+            <div id="write-display" hidden aria-live="polite" aria-atomic="true">
+              <div class="display-top"><span id="write-title">WRITE</span><span>DEMO</span></div>
+              <p id="write-destination"></p>
+              <p id="write-slot-name"></p>
+            </div>
+          </section>
+          <div class="browse-controls" role="group" aria-label="Recall controls">
+            <div class="browse-buttons">
+              <button type="button" data-browse="patch" aria-pressed="false">PATCH</button>
+              <button type="button" data-browse="1" aria-pressed="false">TONE A</button>
+              <button type="button" data-browse="2" aria-pressed="false">TONE B</button>
+              <button type="button" id="browse-back" disabled>BACK</button>
+            </div>
+            <div class="browse-encoder">
+              <button type="button" id="browse-prev" aria-label="Turn encoder back" disabled>−</button>
+              <button type="button" id="browse-push" class="encoder-push" aria-label="Push encoder to load" aria-describedby="browse-help" aria-disabled="true">LOAD</button>
+              <button type="button" id="browse-next" aria-label="Turn encoder forward" disabled>+</button>
+            </div>
+          </div>
+          <div class="browse-controls" role="group" aria-label="Parameter edit controls">
+            <div class="browse-buttons">
+              <button type="button" data-parameter-page="patch" aria-pressed="false">PATCH EDIT</button>
+              <button type="button" data-parameter-page="tone" aria-pressed="false">TONE EDIT</button>
+            </div>
+            <div class="browse-encoder">
+              <button type="button" id="value-prev" aria-label="Decrease value" disabled>−</button>
+              <button type="button" id="value-push" class="encoder-push" aria-label="Push VALUE to apply" aria-describedby="browse-help" aria-disabled="true">VALUE</button>
+              <button type="button" id="value-next" aria-label="Increase value" disabled>+</button>
+            </div>
+          </div>
+          <p id="browse-help" role="status" hidden></p>
+          <div id="write-settings" hidden>
+            <label>Source
+              <select id="write-source">
+                <option value="patch">Patch</option>
+                <option value="1">Tone A</option>
+                <option value="2">Tone B</option>
+              </select>
+            </label>
+            <label>Destination memory
+              <select id="write-memory"><option value="internal">Internal</option><option value="cartridge">Cartridge</option></select>
+            </label>
+          </div>
+          <label id="patch-memory-setting" hidden>Patch memory
+            <select id="patch-memory"><option value="internal">Internal</option><option value="cartridge">Cartridge</option></select>
+          </label>
+        </div>
         <fieldset id="target">
           <legend>Edit target</legend>
           <label><input type="radio" name="target" value="1" checked><span>A</span></label>
@@ -47,8 +125,9 @@
           <label><input type="radio" name="target" value="both"><span>Both</span></label>
         </fieldset>
         <div class="panel-actions">
-          <button type="button" class="manual" id="manual" disabled>MANUAL <span>Apply 44 settings</span></button>
-          <button type="button" class="manual" id="init" disabled>INIT <span>Reset and apply</span></button>
+          <button type="button" class="manual" id="manual" disabled>MANUAL <span>Apply panel</span></button>
+          <button type="button" class="manual" id="write" aria-expanded="false" aria-controls="write-display">WRITE <span>Practice save</span></button>
+          <button type="button" class="manual" id="init" disabled>INIT <span>Reset panel</span></button>
         </div>
         <p id="manual-help">Select a MIDI output to send the panel.</p>
         <div class="test-note">
@@ -56,22 +135,24 @@
           <select id="note-channel"></select>
           <button id="test-note" aria-label="Hold test note C4" aria-pressed="false" disabled>Hold C4</button>
         </div>
-        <fieldset id="recall-controls" class="recall" disabled>
-          <legend>Patch and Tone recall</legend>
-          <label>Patch memory<select id="patch-memory"><option value="internal">Internal</option><option value="cartridge">Cartridge</option></select></label>
-          <label>Patch slot<select id="patch-slot"></select></label>
-          <button id="recall-patch">Recall Patch</button>
-          <div class="patch-name-controls">
-            <p id="patch-name-status">Select a MIDI input to receive names from the rack.</p>
-            <button id="clear-patch-names" type="button" disabled>Clear names</button>
-          </div>
-          <label>Tone number<select id="tone-number"></select></label>
-          <div class="recall-row">
-            <button id="load-tone-a">Load Tone A</button>
-            <button id="load-tone-b">Load Tone B</button>
-          </div>
-          <p>Patch uses Program Change. Tone load uses SysEx.</p>
-        </fieldset>
+        <details id="direct-recall">
+          <summary>Direct recall and Patch names</summary>
+          <fieldset id="recall-controls" class="recall" disabled>
+            <legend>Patch and Tone recall</legend>
+            <label>Patch slot<select id="patch-slot"></select></label>
+            <button id="recall-patch">Recall Patch</button>
+            <div class="patch-name-controls">
+              <p id="patch-name-status">Select a MIDI input to receive names from the rack.</p>
+              <button id="clear-patch-names" type="button" disabled>Clear names</button>
+            </div>
+            <label>Tone number<select id="tone-number"></select></label>
+            <div class="recall-row">
+              <button id="load-tone-a">Load Tone A</button>
+              <button id="load-tone-b">Load Tone B</button>
+            </div>
+            <p>Patch uses Program Change. Tone load uses SysEx.</p>
+          </fieldset>
+        </details>
       </aside>
     </div>
     <details id="controller-input" hidden>
@@ -95,7 +176,7 @@
     </details>
     <div id="brightness-settings" hidden><label for="led-brightness">LED brightness</label><input id="led-brightness" type="range" min="0" max="100" value="75"></div>
     <section class="monitor" aria-labelledby="log-title">
-      <div class="monitor-head"><h2 id="log-title">MIDI log</h2><button id="clear-log">Clear</button></div>
+      <div class="monitor-head"><h2 id="log-title">MIDI log</h2><div class="monitor-actions"><label><input id="log-display" type="checkbox"> Show display SysEx</label><button id="clear-log">Clear</button></div></div>
       <pre id="log" tabindex="0" aria-label="MIDI message log"></pre>
     </section>
     <details>

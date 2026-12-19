@@ -1,0 +1,3 @@
+*.syx
+*.bin
+__pycache__/

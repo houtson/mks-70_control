@@ -1,0 +1,17 @@
+# User-supplied proprietary ROMs and local emulator data
+mks70/
+*.zip
+*.bin
+*.ic1
+*.ic3
+*.ic6
+.DS_Store
+__pycache__/
+cfg/
+nvram/
+sta/
+snap/
+
+# Local MAME build products (rebuild with build_local_mame.sh)
+.build/
+local/

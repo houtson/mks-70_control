@@ -1,0 +1,60 @@
+--- a/src/osd/modules/midi/portmidi.cpp
++++ b/src/osd/modules/midi/portmidi.cpp
+@@ -75,7 +75,7 @@
+ 
+ private:
+ 	PortMidiStream *const m_stream;
+-	uint8_t m_xmit_in[4]; // Pm_Messages mean we can at most have 3 residue bytes
++	uint8_t m_xmit_in[4]{}; // Pm_Messages mean we can at most have 3 residue bytes
+ 	int m_xmit_cnt;
+ 	uint8_t m_last_status;
+ };
+@@ -344,7 +344,23 @@
+ 	PmEvent ev;
+ 	ev.timestamp = 0;   // use the current time
+ 
+-//  printf("write: %02x (%d)\n", data, m_xmit_cnt);
++	// Real-time messages may appear between any two bytes, including inside
++	// a partially assembled channel message. They must not change its state.
++	if (data >= 0xf8)
++	{
++		ev.message = Pm_Message(data, 0, 0);
++		Pm_Write(m_stream, &ev, 1);
++		return;
++	}
++
++	// Every non-real-time status outside a SysEx message starts a new
++	// message, even if a previous one was incomplete (e.g. after a CPU
++	// reset). Otherwise F0 can be swallowed as data under running status.
++	if ((data & 0x80) && (m_last_status != MIDI_SYSEX))
++	{
++		m_xmit_cnt = 0;
++		m_xmit_in[0] = m_xmit_in[1] = m_xmit_in[2] = m_xmit_in[3] = 0;
++	}
+ 
+ 	// reject data bytes when no valid status exists
+ 	if ((m_last_status == 0) && !(data & 0x80))
+@@ -439,8 +455,12 @@
+ 					bytes_needed = 1;
+ 					break;
+ 
++				case 1: // MTC quarter frame
++				case 3: // song select
++					bytes_needed = 2;
++					break;
++
+ 				case 2: // song pos
+-				case 3: // song select
+ 					bytes_needed = 3;
+ 					break;
+ 
+@@ -460,6 +480,9 @@
+ 		ev.message = Pm_Message(m_xmit_in[0], m_xmit_in[1], m_xmit_in[2]);
+ 		Pm_Write(m_stream, &ev, 1);
+ 		m_xmit_cnt = 0;
++		// Running status is channel voice only, never system common.
++		if (m_last_status >= 0xf0)
++			m_last_status = 0;
+ 	}
+ 
+ }

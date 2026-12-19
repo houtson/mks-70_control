@@ -1,7 +1,10 @@
-import { groups, parameters, encodeEdit, encodePatchRecall, encodeToneLoad, decodeFeedback, hex } from "./tone.mjs";
+import { groups, parameters, encodeEdit, encodePatchEdit, encodePatchRecall, encodeToneLoad,
+  decodeFeedback, hex, patchBalanceAddress, keyModeAddress, keyModeExtensionAddress } from "./tone.mjs?v=2";
 import { loadEngine } from "./shared/engine.mjs";
 import { attachControllerInput } from "./shared/controller-input.mjs?v=8";
 import { attachManualButton } from "./shared/manual-button.mjs";
+import { createWriteDemo } from "./write-demo.mjs";
+import { attachRemoteDisplay } from "./display-echo.mjs?v=1";
 
 const $ = id => document.getElementById(id);
 const channel = $("channel");
@@ -14,7 +17,13 @@ const toneNumber = $("tone-number");
 const mode = $("mode");
 const outputSelect = $("midi-out");
 const inputSelect = $("midi-in");
-const useShared = new URLSearchParams(location.search).get("engine") === "shared";
+const remoteDisplay = attachRemoteDisplay({
+  screen: $("remote-display-screen"), status: $("remote-display-status"),
+  channelLabel: $("remote-display-channel"), updated: $("remote-display-updated"),
+});
+const query = new URLSearchParams(location.search);
+const charcoal = query.get("theme") === "charcoal";
+const useShared = charcoal || query.get("engine") === "shared";
 let shared;
 if (useShared) {
   $("connect").disabled = true;
@@ -25,6 +34,11 @@ if (useShared) {
   titleMark.textContent = "Super JX";
   $("panel-title").replaceChildren(titleMark, " Programmer");
   $("test-panel-links").remove();
+  if (charcoal) {
+    document.body.classList.add("charcoal-panel");
+    $("panel-theme").href = "./?engine=shared";
+    $("panel-theme").textContent = "Classic panel";
+  }
   try {
     shared = await loadEngine();
     $("status").textContent = "Shared engine ready. Enable MIDI to find your interface.";
@@ -56,6 +70,39 @@ let heldNote;
 let patchNames = [];
 let patchNamesKey;
 let patchRecall;
+let browseMode;
+let browseSlot;
+let encoderAngle = 0;
+let valueAngle = 0;
+let parameterPage;
+let parameterIndex = 0;
+let stagedKeyMode;
+let parameterError = "";
+const patchValues = new Map();
+const fineTuneAddress = 0x14;
+const keyModes = ["Dual", "Split", "Whole A", "Whole B"];
+const keyModeNames = [...keyModes, "X-Fade", "T-Voice"];
+const demo = { balance: 64, keyMode: 0, fineTune: { 1: 64, 2: 64 } };
+const recalled = new Map();
+const browseButtons = [...document.querySelectorAll("[data-browse]")];
+const parameterButtons = [...document.querySelectorAll("[data-parameter-page]")];
+const browsePush = $("browse-push");
+const valuePush = $("value-push");
+const writeDemo = createWriteDemo({
+  refresh: renderBrowse,
+  patchSlotLabel,
+  sourceName: source => names[source],
+  patchName: (memory, slot) => patchNames[(memory === "cartridge" ? 64 : 0) + slot],
+  initialSlot(source, memory) {
+    if (source === "patch") {
+      const current = recalled.get("patch")?.slot;
+      const offset = memory === "cartridge" ? 64 : 0;
+      return current !== undefined && (current & 64) === offset ? current % 64 : 0;
+    }
+    const current = recalled.get(Number(source))?.slot;
+    return memory === "internal" && current >= 1 && current <= 50 ? current - 1 : 0;
+  },
+});
 const pace = 12;
 const testNote = 60;
 const testVelocity = 96;
@@ -188,18 +235,20 @@ function updateDisplay() {
   const identity = [names.patch, ...selected.map(tone => names[tone])].filter(Boolean).join(" / ");
   $("display-names").textContent = identity;
   $("display-names").hidden = !identity;
+  if (parameterPage) renderParameterEdit();
 }
 
 function updateManual() {
   const button = $("manual");
   button.firstChild.textContent = manual ? "STOP " : "MANUAL ";
-  button.lastElementChild.textContent = manual ? `${manual.sent} / 44 sent` : "Apply 44 settings";
+  button.lastElementChild.textContent = manual ? `${manual.sent} / 44 sent` : "Apply panel";
   button.disabled = !manual && (!output || target === "both");
   $("init").disabled = Boolean(manual) || !output || target === "both";
   $("manual-help").textContent = target === "both" ? "Select A or B to apply the whole panel." :
     output ? "Applies the panel to the selected Tone’s edit buffer." : "Select a MIDI output to send the panel.";
   $("controls").inert = Boolean(manual);
   $("recall-controls").disabled = !output || Boolean(manual);
+  updateBrowseLoad();
 }
 
 function cancelSending(reason) {
@@ -220,8 +269,15 @@ function forgetFeedback(tone = null, modelUpdated = false) {
   for (const affected of tone ? [tone] : [1, 2]) {
     tones[affected].clear();
     names[affected] = "";
+    recalled.delete(affected);
   }
-  if (!tone) names.patch = "";
+  if (!tone) {
+    names.patch = "";
+    recalled.delete("patch");
+    patchValues.clear();
+    stagedKeyMode = undefined;
+  }
+  parameterError = "";
   if (!tone || targets().includes(tone)) pickup.clear();
 }
 
@@ -232,6 +288,365 @@ function patchSlotLabel(slot) {
 function patchBankOffset() {
   return patchMemory.value === "cartridge" ? 64 : 0;
 }
+
+function browseStart() {
+  const current = recalled.get(browseMode)?.slot;
+  if (browseMode !== "patch") return current ?? Number(toneNumber.value);
+  return current !== undefined && (current & 64) === patchBankOffset() ?
+    current % 64 : Number(patchSlot.value);
+}
+
+function updateBrowseLoad() {
+  if (writeDemo.active) return;
+  browsePush.setAttribute("aria-disabled", !browseMode || !output || Boolean(manual));
+  if (parameterPage) return;
+  $("browse-help").textContent = !output ? "Select a MIDI output to load." :
+    manual ? "Wait for the panel send to finish." : "Scroll the knob or use ← / →. Push to load.";
+}
+
+function renderBrowse() {
+  const writing = writeDemo.active;
+  const usingMenu = Boolean(browseMode || parameterPage || writing);
+  $("edit-display").hidden = usingMenu;
+  $("recall-display").hidden = !browseMode;
+  $("parameter-display").hidden = !parameterPage;
+  $("oled").classList.toggle("is-browsing", usingMenu);
+  $("browse-back").disabled = !usingMenu;
+  $("browse-help").hidden = !usingMenu;
+  browsePush.textContent = parameterPage || writing ? "BROWSE" : "LOAD";
+  browsePush.setAttribute("aria-label", writing ? "Push BROWSE to review destination" :
+    parameterPage ? "Browse parameters" : "Push encoder to load");
+  valuePush.setAttribute("aria-label", writing ? "Push VALUE to confirm practice overwrite" : "Push VALUE to apply");
+  $("patch-memory-setting").hidden = writing || (browseMode !== "patch" && !$("direct-recall").open);
+  for (const button of browseButtons) {
+    button.setAttribute("aria-pressed", button.dataset.browse === String(browseMode));
+  }
+  for (const button of parameterButtons) {
+    button.setAttribute("aria-pressed", button.dataset.parameterPage === parameterPage);
+  }
+  updateBrowseLoad();
+  $("browse-prev").disabled = parameterPage ? parameterIndex === 0 :
+    !browseMode || browseSlot === (browseMode === "patch" ? 0 : 1);
+  $("browse-next").disabled = parameterPage ? parameterPage !== "patch" || parameterIndex === 1 :
+    !browseMode || browseSlot === (browseMode === "patch" ? 63 : 100);
+  renderParameterEdit();
+  writeDemo.render();
+  if (writing) {
+    $("browse-prev").disabled = !writeDemo.canTurn(-1);
+    $("browse-next").disabled = !writeDemo.canTurn(1);
+    browsePush.setAttribute("aria-disabled", !writeDemo.choosing);
+    valuePush.setAttribute("aria-disabled", !writeDemo.confirming);
+    valuePush.toggleAttribute("data-staged", writeDemo.confirming);
+    return;
+  }
+  if (!browseMode) return;
+
+  const patch = browseMode === "patch";
+  const modeLabel = patch ? "PATCH" : browseMode === 1 ? "TONE A" : "TONE B";
+  const bank = patch ? patchMemory.value : browseSlot <= 50 ? "writable" : "factory";
+  const current = recalled.get(browseMode);
+  const currentSlot = current && (patch ? patchSlotLabel(current.slot % 64) : current.slot);
+  const otherBank = patch && current && (current.slot & 64) !== patchBankOffset();
+  $("recall-title").textContent = `${modeLabel} / ${bank.toUpperCase()}`;
+  $("recall-current").textContent = current ?
+    `${current.confirmed ? "LOADED" : "SENT"} ${otherBank ? (current.slot < 64 ? "INT " : "CART ") : ""}${currentSlot}` :
+    "CURRENT —";
+
+  const first = patch ? Math.max(0, Math.min(61, browseSlot - 1)) :
+    Math.max(1, Math.min(98, browseSlot - 1));
+  const rows = [];
+  for (let slot = first; slot < first + 3; slot++) {
+    const label = patch ? patchSlotLabel(slot) : String(slot).padStart(2, "0");
+    const name = patch ? patchNames[patchBankOffset() + slot] :
+      current?.confirmed && current.slot === slot ? names[browseMode] : "";
+    const row = document.createElement("li");
+    const number = document.createElement("span");
+    const title = document.createElement("span");
+    number.textContent = label;
+    title.textContent = name ?? "";
+    row.append(number, title);
+    if (slot === browseSlot) {
+      row.setAttribute("aria-current", "true");
+      const highlight = `${modeLabel} ${label}${name ? ` · ${name}` : ""}`;
+      if ($("recall-highlight").textContent !== highlight) $("recall-highlight").textContent = highlight;
+    }
+    rows.push(row);
+  }
+  $("recall-list").replaceChildren(...rows);
+}
+
+function turnBrowse(delta) {
+  if (writeDemo.active) {
+    encoderAngle += writeDemo.turn(delta) * 18;
+  } else if (parameterPage === "patch") {
+    const next = Math.max(0, Math.min(1, parameterIndex + delta));
+    if (next === parameterIndex) return;
+    encoderAngle += (next - parameterIndex) * 18;
+    parameterIndex = next;
+    stagedKeyMode = undefined;
+    parameterError = "";
+  } else if (browseMode) {
+    const next = browseMode === "patch" ? Math.max(0, Math.min(63, browseSlot + delta)) :
+      Math.max(1, Math.min(100, browseSlot + delta));
+    encoderAngle += (next - browseSlot) * 18;
+    browseSlot = next;
+  } else return;
+  browsePush.style.setProperty("--encoder-angle", `${encoderAngle}deg`);
+  renderBrowse();
+}
+
+for (const button of browseButtons) {
+  button.addEventListener("click", () => {
+    writeDemo.close();
+    closeParameterEdit();
+    browseMode = button.dataset.browse === "patch" ? "patch" : Number(button.dataset.browse);
+    browseSlot = browseStart();
+    renderBrowse();
+    browsePush.focus();
+  });
+}
+for (const button of parameterButtons) {
+  button.addEventListener("click", () => {
+    writeDemo.close();
+    browseMode = undefined;
+    closeParameterEdit();
+    parameterPage = button.dataset.parameterPage;
+    parameterIndex = 0;
+    renderBrowse();
+    (parameterPage === "patch" ? browsePush : valuePush).focus();
+  });
+}
+$("write").addEventListener("click", () => {
+  if (writeDemo.active) {
+    writeDemo.close();
+    renderBrowse();
+    return;
+  }
+  const source = parameterPage === "tone" && target !== "both" ? target :
+    typeof browseMode === "number" ? String(browseMode) : "patch";
+  browseMode = undefined;
+  closeParameterEdit();
+  writeDemo.open(source, patchMemory.value);
+  browsePush.focus();
+});
+$("browse-back").addEventListener("click", () => {
+  if (writeDemo.active) {
+    writeDemo.back();
+    (writeDemo.active ? browsePush : $("write")).focus();
+    return;
+  }
+  const openButton = parameterPage ? parameterButtons.find(button => button.dataset.parameterPage === parameterPage) :
+    browseButtons.find(button => button.dataset.browse === String(browseMode));
+  browseMode = undefined;
+  closeParameterEdit();
+  renderBrowse();
+  openButton?.focus();
+});
+$("browse-prev").addEventListener("click", () => turnBrowse(-1));
+$("browse-next").addEventListener("click", () => turnBrowse(1));
+browsePush.addEventListener("wheel", event => {
+  if ((!browseMode && parameterPage !== "patch" && !writeDemo.choosing) || !event.deltaY || event.ctrlKey) return;
+  event.preventDefault();
+  turnBrowse(Math.sign(event.deltaY));
+}, { passive: false });
+$("display-console").addEventListener("keydown", event => {
+  if ((!browseMode && !parameterPage && !writeDemo.active) || event.target === patchMemory) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    $("browse-back").click();
+    return;
+  }
+  if (event.target === valuePush) {
+    const delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (delta) {
+      event.preventDefault();
+      turnValue(delta);
+    } else if (event.key === "Enter" && event.repeat) event.preventDefault();
+    return;
+  }
+  if (event.target !== browsePush) return;
+  const jump = browseMode === "patch" || (writeDemo.active && writeDemo.patch) ? 8 : 10;
+  const delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1,
+    PageDown: jump, PageUp: -jump, Home: -100, End: 100 }[event.key];
+  if (delta) {
+    event.preventDefault();
+    turnBrowse(delta);
+  } else if (event.key === "Enter" && event.repeat) {
+    event.preventDefault();
+  }
+});
+browsePush.addEventListener("click", () => {
+  if (writeDemo.choosing) {
+    writeDemo.review();
+    valuePush.focus();
+    return;
+  }
+  if (!browseMode || !output || manual) return;
+  if (browseMode === "patch") recallPatch(browseSlot);
+  else recallTone(browseMode, browseSlot);
+});
+$("direct-recall").addEventListener("toggle", renderBrowse);
+
+function closeParameterEdit() {
+  parameterPage = undefined;
+  stagedKeyMode = undefined;
+  parameterError = "";
+}
+
+function currentParameterValues() {
+  const tone = Number(target);
+  if (!output) return {
+    balance: { value: demo.balance, origin: "Demo" },
+    keyMode: { value: demo.keyMode, origin: "Demo" },
+    fineTune: target === "both" ? undefined : { value: demo.fineTune[tone], origin: "Demo" },
+  };
+  const base = patchValues.get(keyModeAddress);
+  const extension = patchValues.get(keyModeExtensionAddress);
+  let keyMode;
+  if (base && extension) {
+    let value;
+    if (extension.value === 0 && base.value < keyModes.length) value = base.value;
+    else if (base.value === 0 && [1, 2].includes(extension.value)) value = keyModes.length - 1 + extension.value;
+    if (value !== undefined) {
+      keyMode = { value, origin: base.origin === "Rack" && extension.origin === "Rack" ? "Rack" : "Sent" };
+    }
+  }
+  return {
+    balance: patchValues.get(patchBalanceAddress),
+    keyMode,
+    fineTune: target === "both" ? undefined : rackTone(fineTuneAddress, tone),
+  };
+}
+
+function renderParameterEdit() {
+  const { balance, keyMode, fineTune } = currentParameterValues();
+  const isTone = parameterPage === "tone";
+  const editingKey = parameterPage === "patch" && parameterIndex === 1;
+  const current = isTone ? fineTune : editingKey ? keyMode : balance;
+  const canTurn = Boolean(parameterPage) && !manual && (editingKey || Boolean(current));
+  const canApply = editingKey && !manual && stagedKeyMode !== undefined;
+  $("value-prev").disabled = !canTurn;
+  $("value-next").disabled = !canTurn;
+  valuePush.setAttribute("aria-disabled", !canApply);
+  valuePush.toggleAttribute("data-staged", canApply);
+  if (!parameterPage) return;
+
+  const modeName = value => keyModeNames[value] ?? "—";
+  const rows = isTone ? [["DCO 2 Fine Tune", fineTune?.value ?? "—"]] : [
+    ["A/B Balance", balance?.value ?? "—"],
+    ["Key Mode", stagedKeyMode === undefined ? modeName(keyMode?.value) :
+      `${modeName(keyMode?.value)} → ${modeName(stagedKeyMode)}`],
+  ];
+  $("parameter-title").textContent = isTone ?
+    `TONE EDIT / ${target === "both" ? "A+B" : target === "1" ? "A" : "B"}` : "PATCH EDIT";
+  $("parameter-source").textContent = !output ? "DEMO" : canApply ? "PENDING" :
+    current?.origin.toUpperCase() ?? "UNKNOWN";
+  $("parameter-list").replaceChildren(...rows.map(([label, value], index) => {
+    const row = document.createElement("li");
+    for (const text of [label, value]) {
+      const cell = document.createElement("span");
+      cell.textContent = text;
+      row.append(cell);
+    }
+    if (index === parameterIndex) row.setAttribute("aria-current", "true");
+    if (index === 1 && canApply) row.dataset.staged = "";
+    return row;
+  }));
+  const hint = parameterError || (manual ? "Wait for the panel send to finish." :
+    isTone && target === "both" ? "Select Tone A or B to adjust Fine Tune." :
+    editingKey ? "Turn VALUE to preview. Push VALUE to apply." :
+    !current ? "Recall on the rack with MIDI feedback to get the current value." :
+    "Scroll VALUE or use its − / + buttons.");
+  if ($("browse-help").textContent !== hint) $("browse-help").textContent = hint;
+}
+
+function sendPatchEdits(edits, label) {
+  let sent = 0;
+  try {
+    for (const [address, value] of edits) {
+      const bytes = encodePatchEdit(Number(channel.value), address, value);
+      output.send(bytes);
+      sent++;
+      patchValues.set(address, { value, origin: "Sent" });
+      log("TX", bytes, label);
+    }
+    return true;
+  } catch (error) {
+    if (sent) for (const [address] of edits) patchValues.delete(address);
+    parameterError = sent ? "Key Mode partially sent. Press VALUE to retry or check the rack." :
+      `Could not send ${label}: ${error.message}`;
+    status(parameterError);
+    return false;
+  }
+}
+
+function turnValue(delta) {
+  if (!parameterPage || manual) return;
+  const { balance, keyMode, fineTune } = currentParameterValues();
+  const retrying = Boolean(parameterError);
+  parameterError = "";
+  if (parameterPage === "tone") {
+    if (target === "both" || !fineTune) return;
+    const tone = Number(target);
+    if (!output) demo.fineTune[tone] = clamp(fineTune.value + delta);
+    else if (shared) nudgeSharedControl(fineTuneAddress, delta);
+    else {
+      const current = pending.get(fineTuneAddress)?.[0]?.value ?? fineTune.value;
+      const value = clamp(current + delta);
+      if (value !== current) {
+        active = fineTuneAddress;
+        panel.set(fineTuneAddress, value);
+        showPosition(fineTuneAddress, value);
+        pickup.add(fineTuneAddress);
+        enqueue(fineTuneAddress, [{ tone, address: fineTuneAddress, value }]);
+      }
+    }
+  } else if (parameterIndex === 0) {
+    if (!balance) return;
+    const value = clamp(balance.value + delta);
+    if (!output) demo.balance = value;
+    else if (value !== balance.value && sendPatchEdits([[patchBalanceAddress, value]], "Patch Balance") && retrying) {
+      status("Patch Balance sent.");
+    }
+  } else {
+    const mode = stagedKeyMode ?? keyMode?.value;
+    const next = mode === undefined || mode >= keyModes.length ? (delta > 0 ? 0 : keyModes.length - 1) :
+      Math.max(0, Math.min(keyModes.length - 1, mode + delta));
+    stagedKeyMode = next === keyMode?.value ? undefined : next;
+  }
+  valueAngle += delta * 18;
+  valuePush.style.setProperty("--encoder-angle", `${valueAngle}deg`);
+  renderParameterEdit();
+}
+
+$("value-prev").addEventListener("click", () => turnValue(-1));
+$("value-next").addEventListener("click", () => turnValue(1));
+valuePush.addEventListener("wheel", event => {
+  if (!parameterPage || !event.deltaY || event.ctrlKey) return;
+  event.preventDefault();
+  turnValue(Math.sign(event.deltaY));
+}, { passive: false });
+valuePush.addEventListener("click", () => {
+  if (writeDemo.confirming) {
+    writeDemo.confirm();
+    $("browse-back").focus();
+    return;
+  }
+  if (parameterPage !== "patch" || parameterIndex !== 1 || stagedKeyMode === undefined || manual) return;
+  parameterError = "";
+  if (!output) {
+    demo.keyMode = stagedKeyMode;
+    stagedKeyMode = undefined;
+  } else {
+    releaseTestNote();
+    // Clear the extended mode before applying a base mode (Dual, Split, Whole A/B).
+    if (sendPatchEdits([[keyModeExtensionAddress, 0], [keyModeAddress, stagedKeyMode]], "Key Mode")) {
+      status(`Key Mode sent · ${keyModes[stagedKeyMode]}. Check the rack.`);
+      stagedKeyMode = undefined;
+    }
+  }
+  renderParameterEdit();
+});
 
 function renderPatchNames() {
   const offset = patchBankOffset();
@@ -246,6 +661,7 @@ function renderPatchNames() {
   $("patch-name-status").textContent = input ?
     `${count}/64 named · recall a Patch or send a bank dump.` :
     "Select a MIDI input to receive names from the rack.";
+  if (browseMode === "patch") renderBrowse();
 }
 
 function selectPatchNames() {
@@ -280,7 +696,7 @@ function rememberPatchName(number, name) {
   savePatchNames();
 }
 
-function sendRecall(bytes, label, tone = null) {
+function sendRecall(bytes, label, slot, tone = null) {
   if (!output || manual) return;
   cancelSending("Recall requested");
   releaseTestNote();
@@ -292,32 +708,42 @@ function sendRecall(bytes, label, tone = null) {
       patchRecall = { number: patchRecall?.until > now ? null : bytes[1], until: now + 1000 };
     }
     forgetFeedback(tone);
+    recalled.set(tone ?? "patch", { slot, confirmed: false });
     log("TX", bytes, label);
     status(`${label} sent · check the rack or MIDI input for confirmation.`);
   } catch (error) {
     status(`Could not send recall: ${error.message}`);
   }
   updateDisplay();
+  renderBrowse();
 }
 
-$("recall-patch").addEventListener("click", () => {
-  const slot = Number(patchSlot.value);
-  const bytes = shared ? shared.recall(slot + patchBankOffset()) :
+function recallPatch(slot) {
+  const program = slot + patchBankOffset();
+  const name = patchNames[program];
+  const label = name ? `${patchSlotLabel(slot)} · ${name}` : patchSlotLabel(slot);
+  const bytes = shared ? shared.recall(program) :
     encodePatchRecall(Number(channel.value), patchMemory.value, slot);
-  sendRecall(bytes, `Recall ${patchMemory.value} Patch ${patchSlot.selectedOptions[0].text}`);
+  sendRecall(bytes, `Recall ${patchMemory.value} Patch ${label}`, program);
+}
+
+function recallTone(tone, number) {
+  const bytes = shared ? shared.loadTone(tone, number) : encodeToneLoad(Number(channel.value), tone, number);
+  sendRecall(bytes, `Load Tone ${tone === 1 ? "A" : "B"} · ${number}`, number, tone);
+}
+
+$("recall-patch").addEventListener("click", () => recallPatch(Number(patchSlot.value)));
+patchMemory.addEventListener("change", () => {
+  if (browseMode === "patch") browseSlot = browseStart();
+  renderPatchNames();
 });
-patchMemory.addEventListener("change", renderPatchNames);
 clearPatchNames.addEventListener("click", () => {
   const offset = patchBankOffset();
   for (let slot = 0; slot < 64; slot++) delete patchNames[offset + slot];
   savePatchNames();
 });
-for (const [id, tone, label] of [["load-tone-a", 1, "A"], ["load-tone-b", 2, "B"]]) {
-  $(id).addEventListener("click", () => {
-    const number = Number(toneNumber.value);
-    const bytes = shared ? shared.loadTone(tone, number) : encodeToneLoad(Number(channel.value), tone, number);
-    sendRecall(bytes, `Load Tone ${label} · ${number}`, tone);
-  });
+for (const [id, tone] of [["load-tone-a", 1], ["load-tone-b", 2]]) {
+  $(id).addEventListener("click", () => recallTone(tone, Number(toneNumber.value)));
 }
 
 function send({ tone, address, value }) {
@@ -361,6 +787,7 @@ function sendNext() {
     status(`MIDI send failed: ${error.message}`);
     forgetFeedback();
     updateDisplay();
+    renderBrowse();
   }
 }
 
@@ -388,6 +815,7 @@ function sendSharedNext() {
       cancelSending("MIDI send failed");
       status(`MIDI send failed: ${error.message}${partial ? " The rack may have a partial edit." : ""}`);
       forgetFeedback();
+      renderBrowse();
     }
     updateManual();
     updateDisplay();
@@ -398,6 +826,17 @@ function sendSharedNext() {
 function enqueue(address, edits) {
   pending.set(address, edits);
   if (timer === undefined) sendNext();
+}
+
+function nudgeSharedControl(address, delta) {
+  active = address;
+  if (shared.engine.nudge_control(address, delta)) {
+    const position = shared.engine.panel_position(address);
+    panel.set(address, position);
+    showPosition(address, position);
+    if (timer === undefined) sendNext();
+  }
+  updateDisplay();
 }
 
 function editPanel(address, value, baseline = false) {
@@ -455,9 +894,17 @@ function showChoice(address, position) {
 }
 
 function receive(event) {
+  // A queued callback from an old input cannot update the new link.
+  if (event.currentTarget && event.currentTarget !== input) return;
   const bytes = Array.from(event.data);
   if (bytes[0] !== 0xF0) return;
-  const result = shared ? shared.receive(bytes) : decodeFeedback(bytes, Number(channel.value));
+  const displayResult = remoteDisplay.receive(bytes, input);
+  if (displayResult !== null) {
+    if ($("log-display").checked) log("DISPLAY RX", bytes, displayResult);
+    return;
+  }
+  const patchParameters = bytes[5] === 0x30 && (bytes[2] === 0x35 || bytes[2] === 0x36);
+  const result = shared && !patchParameters ? shared.receive(bytes) : decodeFeedback(bytes, Number(channel.value));
   log("RX", bytes, result?.kind ?? "unrecognised SysEx");
   if (!result) return;
   if (result.kind === "stored patch") {
@@ -468,13 +915,24 @@ function receive(event) {
     if (!result.tone) patchRecall = { number: result.number, until: performance.now() + 1000 };
     if (!shared || (manual && !shared.engine.manual_active())) cancelSending("Rack recall");
     forgetFeedback(result.tone, Boolean(shared));
+    if (!result.tone || result.number < 100) {
+      recalled.set(result.tone ?? "patch", { slot: result.number + (result.tone ? 1 : 0), confirmed: true });
+    }
   }
   if (result.kind === "patch") {
+    patchValues.clear();
+    stagedKeyMode = undefined;
     names.patch = result.name;
     if (patchRecall?.until > performance.now() && patchRecall.number !== null) {
       rememberPatchName(patchRecall.number, result.name);
     }
     patchRecall = undefined;
+  }
+  for (const [address, value] of result.patchEdits ?? []) {
+    if (address !== patchBalanceAddress && patchValues.get(address)?.value !== value) {
+      stagedKeyMode = undefined;
+    }
+    patchValues.set(address, { value, origin: "Rack" });
   }
   if (result.kind === "snapshot") {
     if (!shared || (manual && !shared.engine.manual_active())) cancelSending("Rack Tone snapshot");
@@ -494,6 +952,7 @@ function receive(event) {
     tones[result.tone].set(address, { value, origin: "Rack" });
   }
   updateDisplay();
+  renderBrowse();
 }
 
 function selectPorts() {
@@ -508,6 +967,7 @@ function selectPorts() {
   if (input) input.onmidimessage = null;
   output = nextOutput;
   input = nextInput;
+  remoteDisplay.setSource(input, Number(channel.value));
   if (input) input.onmidimessage = receive;
   selectPatchNames();
   status(output ? `Ready · ${output.name || "MIDI output"} · channel ${channel.value}` :
@@ -515,6 +975,7 @@ function selectPorts() {
   updateManual();
   updateTestNote();
   updateDisplay();
+  renderBrowse();
 }
 
 function refreshPorts() {
@@ -558,7 +1019,11 @@ channel.addEventListener("change", () => {
   shared?.engine.reset_link(Number(channel.value));
   patchRecall = undefined;
   if (midi) selectPorts();
-  else updateDisplay();
+  else {
+    remoteDisplay.setSource(null, Number(channel.value));
+    updateDisplay();
+    renderBrowse();
+  }
 });
 mode.addEventListener("change", () => {
   cancelSending("Edit mode changed");
@@ -747,14 +1212,7 @@ if (shared) {
         editPanel(address, position);
         return;
       }
-      active = address;
-      if (shared.engine.nudge_control(address, delta)) {
-        const position = shared.engine.panel_position(address);
-        panel.set(address, position);
-        showPosition(address, position);
-        if (timer === undefined) sendNext();
-      }
-      updateDisplay();
+      nudgeSharedControl(address, delta);
     },
     assign(addresses, relative) {
       for (const address of new Set([...externalAddresses, ...addresses])) {
@@ -778,5 +1236,6 @@ if (shared) {
     setLight("led-activity", shared.engine.indicator_level(activity, level, performance.now()));
   }, 25);
 }
+remoteDisplay.setSource(null, Number(channel.value));
 updateManual();
 updateDisplay();

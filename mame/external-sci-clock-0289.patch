@@ -1,0 +1,45 @@
+--- a/src/mame/roland/roland_jx8p.cpp
++++ b/src/mame/roland/roland_jx8p.cpp
+@@ -14,6 +14,7 @@
+ #include "cpu/m6800/m6801.h"
+ //#include "cpu/upd7500/upd7500.h"
+ #include "mb63h149.h"
++#include "machine/clock.h"
+ #include "machine/nvram.h"
+ //#include "machine/pg800.h"
+ #include "machine/rescap.h"
+@@ -40,6 +41,7 @@
+ private:
+ 	u8 switches_r(offs_t offset);
+ 	void leds_w(u8 data);
++	void midi_clock_w(int state);
+ 
+ 	void jx8p_assigner_map(address_map &map) ATTR_COLD;
+ 	void superjx_assigner_map(address_map &map) ATTR_COLD;
+@@ -56,6 +58,13 @@
+ 
+ void roland_jx8p_state::leds_w(u8 data)
+ {
++}
++
++void roland_jx8p_state::midi_clock_w(int state)
++{
++	// clock_serial() takes one external SCI clock pulse, not a data bit.
++	if (state)
++		m_assignercpu->clock_serial();
+ }
+ 
+ void roland_jx8p_state::jx8p_assigner_map(address_map &map)
+@@ -371,6 +380,12 @@
+ 	m_assignercpu->in_p1_cb().set_constant(0x01);
+ 	m_assignercpu->out_p1_cb().set_nop();
+ 
++	// HD6303R's external SCI clock is divided by 8 in the CPU core.
++	// 250 kHz yields the MIDI line rate of 31,250 bit/s (RMCR = 0x0c).
++	// Limit this change to the MKS-70; other machines are unverified.
++	clock_device &midiclock(CLOCK(config, "midiclock", 31'250 * 8));
++	midiclock.signal_handler().set(FUNC(roland_jx8p_state::midi_clock_w));
++
+ 	config.device_remove("adc");
+ }
+ 

@@ -34,8 +34,8 @@ Proposed landscape panel, viewed from the playing position. The upper row follow
 
 ```text
 ┌───────────────────────────────────────────────────────────────┬───────────────────┐
-│ DCO 1  │ DCO 2  │ MIXER   │ FILTER (HPF / VCF) │ VCA / CHORUS │   NEWHAVEN OLED   │
-│ Range  │ Range  │ DCO 1   │ Cutoff / resonance │ VCA level    │     256 × 64      │
+│ DCO 1  │ DCO 2  │ MIXER   │ FILTER (HPF / VCF) │ VCA / CHORUS │   WAVESHARE OLED  │
+│ Range  │ Range  │ DCO 1   │ Cutoff / resonance │ VCA level    │     128 × 64      │
 │ Wave   │ Wave   │ DCO 2   │ HPF and modulation │ Mode / dyn   │                   │
 │ Tune   │ Tune   │ levels  │                    │ Chorus mode  │   A / B / BOTH    │
 │ Mod    │ Fine   │ and mod │                    │              │                   │
@@ -68,7 +68,7 @@ Addresses below are hexadecimal Tone IPR addresses. A selector is a physically i
 
 - **Fader placement.** Give the mixer pair and cutoff/resonance pair longer travel for live sweeps. Use a shorter, matched set for the two ADSR banks and a short VCA level fader. Align both ADSR banks in the same A–D–S–R order so their contours are easy to compare.
 - **Oscillator placement.** Repeat the DCO 1 and DCO 2 control pattern where their functions match. Put DCO 2 fine tune beside coarse tune. Put the shared envelope-mode and dynamics selectors below both oscillators to show that they belong to both.
-- **OLED and edit target.** Mount the Newhaven OLED at the upper right, above a labelled three-position **A / B / BOTH** selector. Repeat the selected target on the display. Leave clear reach to cutoff and resonance while the display is in view.
+- **OLED and edit target.** Mount the Waveshare OLED at the upper right, above a labelled three-position **A / B / BOTH** selector. Repeat the selected target on the display. Leave clear reach to cutoff and resonance while the display is in view.
 - **MANUAL.** Use a momentary pushbutton below the edit target selector, with enough separation to avoid hitting it when changing targets. For Tone A or B it applies the current panel settings, including the physical rotary-switch positions. Its behavior in Both mode remains open.
 
 The **470 × 260 mm paper mockup** is available as a [single A2 sheet](mks-70-front-panel-1to1-a2.pdf) or [four overlapping A4 sheets](mks-70-front-panel-1to1-a4-tiles.pdf). Print at 100% / Actual size and check the 100 mm ruler. The mockup uses 45 mm travel for mixer and filter faders, 30 mm for ADSR and VCA faders, 24–26 mm centres within fader banks, and 22–27 mm centres for paired pots and indexed selectors. Pot caps are drawn at Ø14 mm and indexed selector caps at Ø16 mm. These are trial dimensions for hand clearance. Verify component body clearances, OLED mounting and window offsets before fixing the enclosure size. Check that a hand sweeping cutoff leaves the display visible and that each four-position selector can be read and set with adjacent controls fitted.
@@ -87,7 +87,7 @@ The **470 × 260 mm paper mockup** is available as a [single A2 sheet](mks-70-fr
 
 A 2D check of all 46 control positions plus the OLED used 10 × 60 or 10 × 45 mm fader envelopes, 12 × 16 mm for each pot, 18 × 22 mm for each Alpha rotary, 14 × 14 mm for the toggle and 22 × 22 mm for the MANUAL button and nut. These are allowance boxes for the first fit check, oriented with their long sides vertically on the panel. The boxes clear at the current coordinates. The closest is **3.5 mm** below the DCO 2 mixer fader to the mixer Dynamics selector. The DCO 1 Range and Wave selectors are **22 mm** centre-to-centre, leaving **4 mm** between the assumed rotary boxes and **6 mm** between the Ø16 mm caps. A pair of Ø27.5 mm Lorlin CK bodies would overlap there by **5.5 mm**. [Bourns body and pin drawings](https://bourns.com/docs/product-datasheets/PTA.pdf#page=2) · [Alpha switch drawing](https://www.mouser.com/datasheet/2/13/R1712F-1522327.pdf#page=2) · [Lorlin CK1059 dimensions](https://cpc.farnell.com/lorlin/ck1059/switch-1-pole-12-pos/dp/SW02751)
 
-Use the Bourns M2 mounting points or a supported PCB. The **56 mm and 41 mm** fixing pitches differ from the **45 mm and 30 mm** travel shown on the paper layout. Before cutting metal, fit one of each control with its cap through a test panel of the intended thickness. Check cap engagement on the CP lever, shaft shoulders, the underside depth, terminals, solder joints, PCB mounting and wire exit at the two tight spots. The 2D check includes the OLED board outline. Connector and cable clearance depend on the mounting and header choice. [Bourns lever and mounting drawings](https://bourns.com/docs/product-datasheets/PTA.pdf) · [Newhaven mechanical drawing](https://newhavendisplay.com/content/specs/NHD-3.12-25664UCY2.pdf#page=4)
+Use the Bourns M2 mounting points or a supported PCB. The **56 mm and 41 mm** fixing pitches differ from the **45 mm and 30 mm** travel shown on the paper layout. Before cutting metal, fit one of each control with its cap through a test panel of the intended thickness. Check cap engagement on the CP lever, shaft shoulders, the underside depth, terminals, solder joints, PCB mounting and wire exit at the two tight spots. The earlier 2D check used the Newhaven board outline. Check the Waveshare module's window offset, mounting points and cable exit on the physical sample. [Bourns lever and mounting drawings](https://bourns.com/docs/product-datasheets/PTA.pdf) · [Waveshare module drawings](https://www.waveshare.com/wiki/2.42inch_OLED_Module)
 
 ## Proposed transport and MANUAL behavior
 
@@ -99,9 +99,9 @@ Start with one Individual Parameter (IPR) message per single-Tone edit. For Both
 
 ### First display
 
-The preferred prototype display is the **Newhaven NHD-3.12-25664UCY2**, a 3.12-inch yellow monochrome OLED with 256 × 64 pixels, an 82 × 22 mm viewing area and an 89.2 × 44 mm PCB. Prototype over SPI. The wide format can accommodate the pickup scale, separate A/B values in Both mode, and Patch or Tone names. A round display suits a dedicated pickup gauge, and the graphic VFD options considered carry a higher cost. [Newhaven datasheet and mechanical drawing](https://newhavendisplay.com/content/specs/NHD-3.12-25664UCY2.pdf)
+The controller uses the **Waveshare 2.42-inch yellow monochrome OLED** (The Pi Hut SKU **WAV-25743**). It has an **SSD1309**, **128 × 64 pixels**, a **55.01 × 27.49 mm** active area and a **61.50 × 39.50 mm** module outline. Prototype with 3.3 V and the module's default 4-wire SPI interface. [Selected Pi Hut variant](https://thepihut.com/products/2-42-oled-display-module-128-x-64?variant=43344851173571) · [Waveshare pinout and dimensions](https://www.waveshare.com/wiki/2.42inch_OLED_Module)
 
-Build a dedicated editing view around the edit target, the active parameter and its value on each affected Tone. Add Patch name or number and Tone A/B names or numbers as those fields become available. Keep rack modes and menu screens for a later decision about how closely the controller should follow the original display.
+Build the 128 × 64 editing view around the edit target, the active parameter, the pickup guide and the values on the affected Tones. Fit Patch and Tone names or numbers where space allows. Keep rack modes and menu screens for a later decision about how closely the controller should follow the original display.
 
 ### Pickup guide for pots and faders
 
@@ -139,3 +139,7 @@ Vecoven documents musical parameter messages and the internal display upgrade ha
 - What should MANUAL do with Both selected? Applying the same full panel to both edit buffers would replace their differing settings. Confirm the desired interaction before defining this operation.
 - Can the installed Vecoven version emit a reliable snapshot on rack recall and identify edits made in both directions? This determines whether MIDI alone can support the desired display.
 - Requirements for controller-side Tone, Patch and preset selection will be added in a later revision.
+
+### Hybrid display proposal following physical r4 validation (19 December 2026)
+
+Treat the native MIDI display snapshot and the generated local editor UI as separate sources. Native snapshots provide the rack's actual Patch/Tone identity, menu text, selection dots and modified-state attributes, while locally generated edit information provides an immediate response to controller controls. The editor should display the last **sent** value, selected Tone(s), parameter label, and pickup state independently of the rack's current display mode. Distinguish a value confirmed by inbound parameter data from an optimistic local value; a native screen that shows only a flashing Tone number does not confirm a specific parameter value. Keep the native snapshot intact, including any later refresh after heavy MIDI activity. On a space-limited standalone OLED, a temporary local parameter view may take precedence during edits, then return to the latest rack context; placement and timeout are yet to be selected. See [physical benchmark observations](08-mks-70-display-output-research.md#19-december-2026--initial-physical-benchmark-and-hybrid-display-proposal).

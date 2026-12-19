@@ -4,6 +4,8 @@ A browser-based programmer for the Roland MKS-70 running **Vecoven 3.x**. The ai
 
 The programmer runs locally and sends Vecoven SysEx through the MKS-70’s rear MIDI IN. This first version targets the standard MKS-70 voice hardware with Vecoven 3.x.
 
+The [Pico 2 firmware project](firmware/pico2/README.md) builds the shared controller engine with the Raspberry Pi Pico SDK for bench development in VS Code.
+
 ## Connect and start
 
 1. Connect your computer’s MIDI interface **OUT → MKS-70 MIDI IN**. For feedback, also connect **MKS-70 MIDI OUT → interface IN**. If you’re using a Launch Control 3, connect it to the computer by USB.
@@ -11,7 +13,7 @@ The programmer runs locally and sends Vecoven SysEx through the MKS-70’s rear 
 3. From the repository root, start the local server and leave the terminal running. The web app ships with its compiled engine, so there’s no build step.
 
    ```sh
-   python3 -m http.server 8765 --bind 127.0.0.1 --directory webmidi
+   python3 webmidi/serve.py
    ```
 
 4. Open the [Super JX Programmer](http://127.0.0.1:8765/?engine=shared) in desktop Chrome or Edge. Click **Enable Web MIDI** and allow SysEx. Use **MIDI output** at the top of the page for the port wired to the rack. If you connected the return cable, select that port under **MIDI input**.
@@ -53,3 +55,5 @@ The top row covers the filter, LFO rate and oscillator mix. The bottom row adjus
 | The panel moves, but the rack doesn’t respond. | Check the interface’s output, the rack’s Control Channel and its SysEx IPR receive setting. `TX` in the MIDI log means the browser sent the message to the selected port. |
 
 [Vecoven 3.x MIDI settings and parameter map](docs/02-mks-70-vecoven-firmware.md)
+
+[Remote display output research and hardware observations](docs/08-mks-70-display-output-research.md)

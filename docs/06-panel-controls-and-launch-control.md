@@ -12,7 +12,7 @@ Give each input and output a stable ID. A panel definition describes its label, 
 | Multi-position switch | Stable position index with named choices. Bind it to a stepped Tone parameter or an action such as A / B / Both. | Pico debounces and waits for a valid contact pattern. The browser uses a selector. The Vecoven profile translates Tone choices to their MIDI values. |
 | Momentary pushbutton | Timestamped press and release edges. The engine emits one **Tap** or **Long press** per gesture. Each can bind a different action. | Pico debounces the contacts. The browser sends pointer or keyboard edges and ignores key auto-repeat. |
 | LED | Named indicator with **Off**, **On**, **Slow flash** or **Flash** mode and a defined brightness. | Pico drives the LED at the requested level, using PWM where applicable. The browser renders the same phase and relative brightness. |
-| OLED | Read-only display state with active parameter, physical position, A/B values, source and pickup status. | Pico draws to the Newhaven OLED and the browser renders the pickup preview. |
+| OLED | Read-only display state with active parameter, physical position, A/B values, source and pickup status. | Pico draws to the 128 × 64 Waveshare OLED and the browser renders the pickup preview. |
 
 Start with a small set of typed inputs such as `PositionChanged(control, value)`, `SwitchChanged(control, position)` and `ButtonEdge(control, pressed, time)`. Load initial switch and analogue positions as a separate snapshot. Initialisation, reconnect and target selection should leave the rack sound alone. The engine tracks positions separately from known Tone values and owns pickup, relative Both edits, MANUAL snapshots and output pacing. LED and OLED updates follow the engine state.
 

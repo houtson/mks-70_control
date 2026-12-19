@@ -452,13 +452,13 @@
 @media (max-width: 800px) {
   .shared-panel .workbench { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .shared-panel aside { display: contents; }
-  .shared-panel aside .display { grid-row: 1; }
+  .shared-panel #display-console { grid-row: 1; }
   .shared-panel #target { grid-row: 2; }
   .shared-panel .panel-actions { grid-row: 3; }
   .shared-panel #manual-help { grid-row: 4; }
   .shared-panel .test-note { grid-row: 5; }
   .shared-panel #controls { grid-row: 6; }
-  .shared-panel .recall { grid-row: 7; }
+  .shared-panel #direct-recall { grid-row: 7; }
 }
 
 @media (max-width: 520px) {

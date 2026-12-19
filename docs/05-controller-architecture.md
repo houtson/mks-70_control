@@ -6,7 +6,7 @@ The [cutoff slice](../webmidi/README.md#shared-engine-cutoff-test) has been conf
 
 ## Goals
 
-- Give all 44 Tone parameters dedicated physical controls, with A / B / Both selection, no-jump pickup, MANUAL and the Newhaven OLED.
+- Give all 44 Tone parameters dedicated physical controls, with A / B / Both selection, no-jump pickup, MANUAL and the Waveshare OLED.
 - Use the browser to audition the same editing rules and MIDI messages that will run on the Pico 2. Use a bench panel to validate feel, timing and electrical behavior.
 - Keep the control mapping usable before GPIO assignments, switch wiring and display layout are final. Preserve room for future Patch/Tone workflows and a separate PWM protocol profile.
 
@@ -35,7 +35,7 @@ Browser controls / Web MIDI            Pico 2 panel / DIN MIDI
 | `firmware/pico2/` | Pico SDK build, hardware bindings, input scanning and calibration, UART MIDI, SPI OLED and optional settings storage. |
 | `test/` | Native tests using timestamped control events and recorded or synthetic MIDI frames. Browser smoke tests exercise the WebAssembly and Web MIDI boundary. |
 
-The root `platformio.ini` currently targets Teensy 4.0 and `src/main.cpp` is a placeholder. Put the new Pico SDK target in its own directory when the first hardware slice is ready.
+The root `platformio.ini` targets Teensy 4.0 and `src/main.cpp` is a placeholder. The [Pico SDK bench project](../firmware/pico2/README.md) builds the shared engine and codec for Pico 2 and exposes an onboard LED heartbeat and USB serial status.
 
 ## Represent the real panel
 
@@ -48,11 +48,11 @@ Keep three maps with different jobs. Each panel control has a stable ID such as 
 | `chorus.mode` | Indexed rotary switch | Stable position index. The profile supplies the labels Off / 1 / 2 and their MIDI values. |
 | `edit.target` | Three-position A / B / Both switch | Target change. The current edit target also appears on the display. |
 | `manual` | Momentary button | One action per press. The engine captures the latest physical position of every Tone control when pressed. |
-| `display` | 256 × 64 Newhaven OLED | A read-only view of target, active parameter, physical position, A/B values, pickup status and relevant names or send progress. |
+| `display` | 128 × 64 Waveshare SSD1309 OLED over SPI | A read-only view of target, active parameter, physical position, A/B values, pickup status and relevant names or send progress. |
 
-The [front-panel spec](03-mks-70-controller-spec.md#tone-control-assignments) supplies **13 faders, 13 pots and 18 stepped controls**. Keep the control kind visible in the browser so its faders, pots and switches can generate the same events as the prototype. Include a 256 × 64 display preview to test what fits.
+The [front-panel spec](03-mks-70-controller-spec.md#tone-control-assignments) supplies **13 faders, 13 pots and 18 stepped controls**. Keep the control kind visible in the browser so its faders, pots and switches can generate the same events as the prototype. Include a 128 × 64 display preview to test what fits.
 
-The Pico 2 exposes three ADC channels. The 26 analogue controls will need expansion. Prototype a small bank on an analogue multiplexer with one ADC input and keep the choice of final multiplexers or external ADCs in the board design. The scanner owns settling, filtering, hysteresis and endpoint calibration. Switch decoding owns debounce and waits for a stable position before reporting a change. On startup, the adapter reports the initial panel positions without generating edit gestures, so MANUAL has real inputs and connecting the controller leaves the sound alone. [Pico 2 board specifications](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) · [Newhaven OLED drawing](https://newhavendisplay.com/content/specs/NHD-3.12-25664UCY2.pdf)
+The Pico 2 exposes three ADC channels. The 26 analogue controls will need expansion. Prototype a small bank on an analogue multiplexer with one ADC input and keep the choice of final multiplexers or external ADCs in the board design. The scanner owns settling, filtering, hysteresis and endpoint calibration. Switch decoding owns debounce and waits for a stable position before reporting a change. On startup, the adapter reports the initial panel positions without generating edit gestures, so MANUAL has real inputs and connecting the controller leaves the sound alone. [Pico 2 board specifications](https://www.raspberrypi.com/products/raspberry-pi-pico-2/)
 
 For the hardware controller, plan to load user defaults from EEPROM at startup. MIDI channel and edit mode are initial candidates. The final settings list and storage implementation are deferred. Loading defaults should leave the rack sound alone.
 

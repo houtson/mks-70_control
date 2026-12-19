@@ -1,0 +1,55 @@
+--- a/src/mame/roland/roland_jx8p.cpp
++++ b/src/mame/roland/roland_jx8p.cpp
+@@ -10,7 +10,7 @@
+ #include "jx8p_synth.h"
+ #include "bus/generic/carts.h"
+ #include "bus/generic/slot.h"
+-//#include "bus/midi/midi.h"
++#include "bus/midi/midi.h"
+ #include "cpu/m6800/m6801.h"
+ //#include "cpu/upd7500/upd7500.h"
+ #include "mb63h149.h"
+@@ -38,17 +38,29 @@
+ 	void jx10(machine_config &config);
+ 	void mks70(machine_config &config);
+ 
++protected:
++	virtual void machine_start() override ATTR_COLD;
++
+ private:
+ 	u8 switches_r(offs_t offset);
+ 	void leds_w(u8 data);
+ 	void midi_clock_w(int state);
++	void midi_rx_w(int state) { m_midi_rx = state; }
++	u8 mks70_p2_r() { return 0xf7 | (m_midi_rx << 3); }
+ 
+ 	void jx8p_assigner_map(address_map &map) ATTR_COLD;
+ 	void superjx_assigner_map(address_map &map) ATTR_COLD;
+ 
+ 	required_device<hd6303r_cpu_device> m_assignercpu;
+ 	required_ioport_array<8> m_sw_scan;
++	int m_midi_rx = 1; // UART idle (mark) is high, even with no input attached
+ };
++
++
++void roland_jx8p_state::machine_start()
++{
++	save_item(NAME(m_midi_rx));
++}
+ 
+ 
+ u8 roland_jx8p_state::switches_r(offs_t offset)
+@@ -386,6 +398,13 @@
+ 	clock_device &midiclock(CLOCK(config, "midiclock", 31'250 * 8));
+ 	midiclock.signal_handler().set(FUNC(roland_jx8p_state::midi_clock_w));
+ 
++	// Assigner board IC8: MIDI In -> P2.3/RxD, P2.4/TxD -> MIDI Out.
++	// Leave the other (not yet modelled) input pins pulled high.
++	m_assignercpu->in_p2_cb().set(FUNC(roland_jx8p_state::mks70_p2_r));
++	MIDI_PORT(config, "mdin", midiin_slot, "midiin").rxd_handler().set(FUNC(roland_jx8p_state::midi_rx_w));
++	auto &mdout(MIDI_PORT(config, "mdout", midiout_slot, "midiout"));
++	m_assignercpu->out_ser_tx_cb().set(mdout, FUNC(midi_port_device::write_txd));
++
+ 	config.device_remove("adc");
+ }
+ 
