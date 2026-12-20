@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "/Users/paulfeely/GitHub/mks-70_control/firmware/pico2"
+    "cmake.sourceDirectory": "${workspaceFolder}/firmware/pico2",
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/firmware/pico2/build/swd/compile_commands.json"
 }

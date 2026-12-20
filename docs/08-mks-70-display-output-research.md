@@ -265,6 +265,8 @@ In normal MAME r4, each of the six measured Tone loads and six cutoff edits emit
 
 ## 10. GU280 enhanced display investigation — 19 December 2026
 
+**Follow-up with r8.** The [controller review and MAME sweep](14-gu280-controller-review.md) supersede the parameter-index hypothesis below. On the tested edit screens `$1283` selects the starting column for the value. Cutoff and resonance share that column. The review identifies the parameter record and tests what the existing display echo already conveys.
+
 ### Compatibility and purpose
 
 Vecoven added GU280 support in 3.11 and deliberately defaulted it off from 3.12 for users without the replacement display; 3.15 adds a boot-time invalid-settings check. The contributed local v3.21 manual, MIDI parameter 54 GU280, lists OFF and 25/50/75/100% brightness. Vecoven's FAQ identifies non-OFF GU280 mode as a cause of garbage on the original display; holding ENTER on power-up resets the GU280 setting to OFF. **Leave GU280 OFF on this original-VFD instrument.** The Super Synth Projects replacement is a separate microcontroller interpreting additional data sent from the assigner and laying out the replacement LCD/OLED/VFD. Its enhanced modes show more information, e.g. simultaneous Upper/Lower Tone parameter displays and persistent Flash bank identity. It does not document an external MIDI stream carrying all the enhanced UI information; the display-board firmware update via SysEx is a distinct mechanism.

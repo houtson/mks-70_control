@@ -38,6 +38,29 @@ pico_enable_stdio_usb(mks70_pico2 1)
 pico_enable_stdio_uart(mks70_pico2 0)
 pico_add_extra_outputs(mks70_pico2)
 
-add_executable(mks70_ssd1309_test ssd1309_test.cpp)
+add_executable(mks70_ssd1309_test ssd1309_test.cpp ssd1309.cpp)
 target_link_libraries(mks70_ssd1309_test PRIVATE pico_stdlib hardware_spi)
 pico_add_extra_outputs(mks70_ssd1309_test)
+
+add_executable(mks70_display_echo midi_display.cpp display_echo.cpp ssd1309.cpp)
+target_link_libraries(mks70_display_echo PRIVATE pico_stdlib hardware_spi hardware_uart hardware_irq)
+pico_enable_stdio_uart(mks70_display_echo 0)
+pico_enable_stdio_usb(mks70_display_echo 0)
+pico_add_extra_outputs(mks70_display_echo)
+
+# The same panel supports the original one-pot board and the VCF breadboard.
+function(add_vcf_firmware target inputs)
+    add_executable(${target}
+        vcf_main.cpp vcf_panel.cpp display_echo.cpp ssd1309.cpp
+        ../../src/controller.cpp ../../src/vecoven.cpp
+    )
+    target_include_directories(${target} PRIVATE ../../src)
+    target_compile_definitions(${target} PRIVATE MKS70_ADC_INPUTS=${inputs})
+    target_link_libraries(${target} PRIVATE pico_stdlib hardware_adc hardware_spi hardware_uart hardware_irq)
+    pico_enable_stdio_uart(${target} 0)
+    pico_enable_stdio_usb(${target} 0)
+    pico_add_extra_outputs(${target})
+endfunction()
+
+add_vcf_firmware(mks70_cutoff 1)
+add_vcf_firmware(mks70_vcf 3)

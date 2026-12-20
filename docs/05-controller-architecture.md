@@ -2,7 +2,7 @@
 
 **Status** · Proposed. The existing Web MIDI tester is the reference for rack behavior that has been exercised so far. The target is a standalone hardware editor for the MKS-70 running Vecoven 3.x with the stock voice hardware.
 
-The [cutoff slice](../webmidi/README.md#shared-engine-cutoff-test) has been confirmed sending cutoff edits to the rack over one-way MIDI. The [shared full panel](../webmidi/README.md#shared-engine-full-panel) uses the same portable C++ engine and Vecoven codec in `src/controller.cpp` and `src/vecoven.cpp`. The panel definition in `src/panel_controls.def` generates the browser catalog. The browser modules build as standalone WebAssembly with Clang. The Pico 2 adapter and validation of rack feedback on the installed firmware are pending.
+The [cutoff slice](../webmidi/README.md#shared-engine-cutoff-test) has been confirmed sending cutoff edits to the rack over one-way MIDI. The [shared full panel](../webmidi/README.md#shared-engine-full-panel) uses the same portable C++ engine and Vecoven codec in `src/controller.cpp` and `src/vecoven.cpp`. The panel definition in `src/panel_controls.def` generates the browser catalog. The browser modules build as standalone WebAssembly with Clang. The [Pico 2 VCF prototype](../firmware/pico2/README.md#vcf-controller-on-the-breadboard) uses the same engine for cutoff, resonance and envelope depth. The owner verified the receive-only OLED mirror, including flashing, Tone dots and responsiveness, on the r8 rack. Both Tone buttons, the filtered cutoff pot and the return to the mirror were confirmed on the single-pot breadboard. The three-pot build still needs a rack test.
 
 ## Goals
 
@@ -35,7 +35,7 @@ Browser controls / Web MIDI            Pico 2 panel / DIN MIDI
 | `firmware/pico2/` | Pico SDK build, hardware bindings, input scanning and calibration, UART MIDI, SPI OLED and optional settings storage. |
 | `test/` | Native tests using timestamped control events and recorded or synthetic MIDI frames. Browser smoke tests exercise the WebAssembly and Web MIDI boundary. |
 
-The root `platformio.ini` targets Teensy 4.0 and `src/main.cpp` is a placeholder. The [Pico SDK bench project](../firmware/pico2/README.md) builds the shared engine and codec for Pico 2 and exposes an onboard LED heartbeat and USB serial status.
+The [Pico SDK bench project](../firmware/pico2/README.md) builds the shared engine and codec for Pico 2 and exposes an onboard LED heartbeat and USB serial status. Separate targets test the OLED and mirror the rack display over DIN MIDI.
 
 ## Represent the real panel
 
