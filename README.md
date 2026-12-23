@@ -4,7 +4,13 @@ A browser-based programmer for the Roland MKS-70 running **Vecoven 3.x**. The ai
 
 The programmer runs locally and sends Vecoven SysEx through the MKS-70’s rear MIDI IN. This first version targets the standard MKS-70 voice hardware with Vecoven 3.x.
 
-The [Pico 2 firmware project](firmware/pico2/README.md) builds the shared controller engine with the Raspberry Pi Pico SDK for bench development in VS Code.
+The [controller setup guide](setup.md) explains how to import Patch and Tone names from the rack. The [Pico 2 firmware project](firmware/pico2/README.md) builds the shared controller engine with the Raspberry Pi Pico SDK for bench development in VS Code.
+
+The proposed hardware programmer has a 316 × 180 mm front panel. See the [three-page Candidate 1 specification](output/candidate-1/MKS-70-Candidate-1-Specification.pdf), [renders and vector artwork](output/candidate-1/) and [detailed controller specification](docs/03-mks-70-controller-spec.md). Print the layout at actual size on [one A3 sheet](output/candidate-1/MKS-70-Candidate-1-Print-A3.pdf) or [two A4 sheets](output/candidate-1/MKS-70-Candidate-1-Print-A4.pdf).
+
+The [controller design guide](docs/16-controller-design-style.md) records panel behaviour, OLED layouts and pickup markers. [Getting the Pico back in sync](docs/17-pico-resync.md) explains remote recall after flashing and what happens to unsaved edits.
+
+Edit [breadboard.hpp](firmware/pico2/breadboard.hpp) to reassign the three pots and two buttons in the [configurable Pico firmware](firmware/pico2/README.md#configurable-breadboard). The [hardware development plan](docs/15-pico-panel-plan.md) takes the working VCF breadboard through button and LED trials, full Tone coverage and pre-PCB tests. The [bench sheet](docs/pico-panel-bench.md) maps the three pots and two buttons to all 44 parameters across successive tests.
 
 ## Connect and start
 

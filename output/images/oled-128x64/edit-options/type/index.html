@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKS-70 · Numerals and Tone badges</title>
+<style>
+:root{color-scheme:dark;--y:#ffde64;--line:#3e4447;--sub:#b6bec1;--dark:#0a0d0f}
+*{box-sizing:border-box}
+body{margin:0;background:#15191b;color:#f3f4ef;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1220px;margin:auto;padding:26px 32px 40px}
+a{color:var(--y)}header,nav,.tools,.motion,.knob,footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,footer{justify-content:space-between}
+header{border-top:3px solid var(--y);padding:18px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.6vw,36px);letter-spacing:-.04em;line-height:1.2}
+h2{font-size:19px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+small,.tag,.tools label,.knob label,output{font:600 12px/1.6 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--sub)}
+.tag,output{color:var(--y)}
+button,select{background:#202528;color:inherit;border-radius:5px;border:1px solid #4b5052;font:inherit;font-size:15px;cursor:pointer;min-height:40px;padding:7px 14px}
+select{padding-right:26px}button:hover,select:hover{border-color:var(--y)}
+button[aria-pressed=true],#play{color:#181a1b;background:var(--y);border-color:var(--y);font-weight:600}
+nav{gap:8px;border-bottom:1px solid var(--line);padding-bottom:20px}
+nav button{font-weight:500}nav button:last-child{margin-left:auto}
+.tools{padding:18px 0;gap:18px}
+.tools div{display:flex;align-items:center;gap:10px}
+#screens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+#screens.triple{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.glass{background:var(--dark);display:grid;place-items:center;aspect-ratio:2/1;box-shadow:0 0 0 1px #2b3032}
+canvas{image-rendering:pixelated;width:100%;height:auto;display:block}
+.native canvas{width:128px}
+article p,footer{color:var(--sub);font-size:15px}
+article p{margin-top:12px;line-height:1.45}
+.motion{margin-top:22px;border-top:1px solid var(--line);padding:18px 0 11px;gap:12px}
+.knob{flex:1;min-width:220px}input{flex:1;accent-color:var(--y);min-width:100px;cursor:pointer}
+#note{font-size:16px;min-height:3em}footer{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--y);outline-offset:4px}
+@media(max-width:900px){main{padding:18px}#screens.triple{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){#screens,#screens.triple{grid-template-columns:1fr}nav button:last-child{margin-left:0}article{max-width:512px}nav button{font-size:14px;padding:6px 10px}.tools{gap:10px}.tools div{width:100%;justify-content:space-between}.knob{flex-basis:100%}}
+</style>
+<main>
+<header><div><span class="tag">MKS-70 &nbsp; / &nbsp; OLED study 02</span><h1>Numerals and Tone badges</h1></div><small>128 × 64 &nbsp; / &nbsp; 1 bit</small></header>
+<nav aria-label="Edit view"><button data-mode="0">One Tone</button><button data-mode="1">Both · Regular</button><button data-mode="2">Both · Graphs</button><button id="native" aria-pressed="false">1× pixels</button></nav>
+<section class="tools" aria-label="Example">
+<div><label for="param">Parameter</label><select id="param"></select></div>
+<div id="toneWrap"><label for="tone">Tone</label><select id="tone"><option>A</option><option>B</option></select></div>
+<div><label for="scene">Starting point</label><select id="scene"></select></div>
+<div id="digitsWrap" hidden><label for="digits">Numerals</label><select id="digits"><option>Standard</option><option>Redrawn</option></select></div>
+</section>
+<div id="screens"></div>
+<section class="motion" aria-label="Control">
+<div class="knob" id="knob"><label for="pot">Pot</label><input type="range" id="pot" min="0" max="127" value="14"></div>
+<button id="step" hidden>Next choice</button><button id="play">Play turn</button><button id="reset">Reset</button>
+</section>
+<p id="note"></p>
+<footer><span>Offline simulation · Example sounds · No MIDI connection</span><span><a href="../../../../pdf/MKS-70-OLED-typography.pdf">Print at actual size</a> · <a href="../index.html">Earlier layouts</a></span></footer>
+</main>
+<script>
+
+const font=[[0,0,0,0,0],[0,0,95,0,0],[0,7,0,7,0],[20,127,20,127,20],[36,42,127,42,18],[67,35,8,98,97],[54,73,86,32,80],[0,0,7,0,0],[0,28,34,65,0],[0,65,34,28,0],[20,8,62,8,20],[8,8,62,8,8],[0,64,48,0,0],[8,8,8,8,8],[0,0,96,0,0],[64,48,8,6,1],[62,65,65,65,62],[0,66,127,64,0],[98,81,73,69,66],[34,65,73,73,54],[24,20,18,127,16],[39,69,69,69,57],[62,73,73,73,50],[1,97,17,9,7],[54,73,73,73,54],[38,73,73,73,62],[0,0,54,0,0],[0,64,54,0,0],[8,20,34,65,0],[20,20,20,20,20],[0,65,34,20,8],[2,1,89,9,6],[62,65,93,85,30],[126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,65,62],[127,73,73,73,65],[127,9,9,9,1],[62,65,73,73,58],[127,8,8,8,127],[0,65,127,65,0],[32,64,64,64,63],[127,8,20,34,65],[127,64,64,64,64],[127,2,12,2,127],[127,6,24,32,127],[62,65,65,65,62],[127,9,9,9,6],[30,33,33,49,94],[127,9,25,41,70],[38,73,73,73,50],[1,1,127,1,1],[63,64,64,64,63],[15,48,64,48,15],[127,32,24,32,127],[99,20,8,20,99],[3,4,120,4,3],[97,81,73,69,67],[0,127,65,65,0],[1,6,8,48,64],[0,65,65,127,0],[4,2,1,2,4],[64,64,64,64,64],[0,1,2,0,0],[32,84,84,84,120],[127,72,68,68,56],[56,68,68,68,40],[56,68,68,72,127],[56,84,84,84,88],[8,126,9,1,2],[12,82,82,82,62],[127,8,4,4,120],[0,68,125,64,0],[32,64,68,61,0],[127,16,16,40,68],[0,65,127,64,0],[124,4,24,4,120],[124,8,4,4,120],[56,68,68,68,56],[126,18,18,18,12],[12,18,18,18,126],[124,8,4,4,8],[72,84,84,84,36],[4,63,68,64,32],[60,64,64,32,124],[28,32,64,32,28],[60,64,56,64,60],[68,40,16,40,68],[14,80,80,80,62],[68,100,84,76,68],[8,8,54,65,0],[0,0,127,0,0],[0,65,54,8,8],[8,4,8,16,8]];
+const scale=[0,0,1,1,2,3,4,5,6,7,7,8,9,10,10,11,12,13,14,14,15,16,17,17,18,19,20,21,21,22,23,24,24,25,26,27,28,28,29,30,31,31,32,33,34,35,35,36,37,38,38,39,40,41,42,42,43,44,45,45,46,47,48,49,50,50,51,52,53,53,54,55,56,56,57,58,59,60,60,61,62,63,63,64,65,66,67,67,68,69,70,70,71,72,73,74,74,75,76,77,77,78,79,80,81,81,82,83,84,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,99,99,99];
+const coef=[65535,61685,58061,54650,51440,48418,45573,42896,40376,38004,35771,33670,31692,29830,28077,26428,24875,23414,22038,20744,19525,18378,17298,16282,15326,14425,13578,12780,12029,11323,10657,10031,9442,8887,8365,7874,7411,6976,6566,6180,5817,5475,5154,4851,4566,4298,4045,3808,3584,3373,3175,2989,2813,2648,2492,2346,2208,2078,1956,1841,1733,1631,1535,1445,1360,1280,1205,1134,1068,1005,946,890,838,789,743,699,658,619,583,549,516,486,457,431,405,381,359,338,318,299,282,265,250,235,221,208,196,184,174,163,154,145,136,128,121,114,107,101,95,89,84,79,74,70,66,62,58,55,52,49,46,43,41,38,36,34,32,30];
+const periods=[68,67,66,66,65,64,63,62,62,61,60,59,59,58,57,56,56,55,54,54,53,52,52,51,50,50,49,49,48,47,47,46,46,45,45,44,43,43,42,42,41,41,40,40,39,39,38,38,37,37,36,36,36,35,35,34,34,33,33,33,32,32,31,31,31,30,30,30,29,29,28,28,28,27,27,27,26,26,26,25,25,25,25,24,24,24,23,23,23,22,22,22,22,21,21,21,21,20,20,20,20,19,19,19,19,18,18,18,18,18,17,17,17,17,16,16,16,16,16,15,15,15,15,15,15,14,14,14];
+const controls=[
+ ['VCF','ENV DEPTH',83,43], ['VCF','CUTOFF',49,91], ['VCF','RESONANCE',92,36],
+ ['ENV 1','ATTACK',47,98], ['ENV 1','DECAY',83,44], ['ENV 1','SUSTAIN',89,38], ['ENV 1','RELEASE',86,39],
+ ['LFO','RATE',42,90], ['LFO','DELAY',74,23], ['LFO','WAVE',2,1,['RND','SQR','TRI']],
+ ['CHORUS','MODE',0,2,['OFF','1','2']]
+];
+const clip=n=>Math.max(0,Math.min(127,n)), round=Math.round;
+function start(i=0,target=2,scene='different'){
+ const [g,name,a,b,choices]=controls[i];
+ const same=scene==='same',edge=scene==='limit',missing=scene==='missing';
+ let v=[a, same?a:b];
+ if(edge&&!choices) v=[78,122];
+ if(missing) v[target===0?0:1]=null;
+ const pot=target===2?(edge?32:64):14;
+ return {i,target,scene,v,pot,live:false,choices,anchor:0,base:0};
+}
+function move(s,n){
+ const old=s.pot,v=s.v[s.target];
+ if(s.choices) return;
+ s.pot=n;
+ if(s.target===2){
+   if(!s.v.includes(null)) s.v=s.v.map(x=>clip(x+n-old));
+ }else if(v!==null && old!==n){
+   if(!s.live && (old-v)*(n-v)<=0){
+     s.live=true;s.anchor=old===v?old:n;s.base=v;
+   }
+   if(s.live) s.v[s.target]=n<s.anchor?Math.floor(n*s.base/s.anchor):
+      n===s.anchor?s.base:s.base+Math.floor((n-s.anchor)*(127-s.base)/(127-s.anchor));
+ }
+}
+function advance(s){
+ const i=s.target===1?1:0;
+ if(!s.choices||s.v[i]===null||(s.target===2&&s.v.includes(null)))return;
+ const n=(s.v[i]+1)%s.choices.length;
+ s.v[i]=n;if(s.target===2)s.v[1]=n;
+}
+const value=(s,t)=>s.v[t]===null?'--':s.choices?s.choices[s.v[t]]:String(scale[s.v[t]]).padStart(2,'0');
+// Sample the voice module's envelope step law between the endpoints of each stage.
+function ramp(from,to,raw){
+ const a=[from],rise=from<to;
+ if(from===to||!raw)return t=>t;
+ let n=from;
+ while(n!==to && a.length<=65535){
+   const f=rise?Math.min(255,319-(n>>8)):Math.max(1,(n>>8)-(to>>8)),delta=coef[raw]*f>>8;
+   if(!delta)break;
+   n=rise?Math.min(to,n+delta):Math.max(to,n-delta);
+   a.push(n);
+ }
+ if(n===from)return t=>t;
+ return t=>{const j=t*(a.length-1),k=Math.floor(j);return (a[k]+((a[k+1]??n)-a[k])*(j-k)-from)/(n-from)};
+}
+const small=[[120,252,390,390,390,903,903,903,903,390,390,390,252,120],[48,120,124,126,112,112,112,112,112,112,112,112,1022,1022],[120,510,390,390,384,384,448,224,112,56,28,14,1022,1022],[510,510,192,224,112,48,248,496,384,384,390,390,510,120],[192,224,240,240,216,220,204,198,1023,1023,1022,192,192,192],[508,510,6,6,6,254,510,384,384,384,390,390,510,120],[192,224,96,48,56,124,254,390,390,391,390,390,254,120],[511,511,384,448,192,192,96,96,48,48,56,24,28,8],[120,510,390,390,390,510,252,510,390,771,390,390,510,120],[120,508,390,390,902,390,390,508,248,112,48,24,28,12],[0,0,0,0,0,0,252,252,0,0,0,0,0,0],[120,510,390,771,771,771,771,771,771,771,771,390,510,120],[1022,1022,6,6,6,254,254,254,6,6,6,6,6,6]];
+const big=[[8064,32736,131064,131064,254076,245820,507966,491550,491550,491550,491550,491550,491550,491550,491550,491550,491550,491550,491550,491550,491550,507966,245820,254076,131064,131064,32736,8064],[3584,8064,8128,8160,8176,8184,7932,7800,7736,7680,7680,7680,7680,7680,7680,7680,7680,7680,7680,7680,7680,7680,7680,7680,524280,524280,524280,524280],[8064,65520,131064,262140,254076,507966,491550,491550,491520,491520,507904,253952,253952,126976,63488,31744,15872,7936,3968,1984,992,496,248,124,524286,524286,524286,524284],[131068,262140,262140,262140,126976,129024,63488,31744,15872,7936,8064,16256,65472,131008,262016,253952,507904,491520,491520,491520,491550,491550,507966,254076,262140,131064,65520,8128],[28672,63488,64512,64512,65024,65280,65408,65408,63424,62432,62432,61936,61688,61688,61564,61502,61470,1048575,1048575,1048575,1048574,61440,61440,61440,61440,61440,61440,61440],[262128,262136,262136,262136,120,120,120,124,60,8188,32764,131068,131068,254076,245784,491520,491520,491520,491520,491520,491550,507934,245822,254076,131068,131064,32752,8064],[8192,61440,63488,63488,31744,15872,7936,8064,3968,1984,8160,32752,65528,131064,258172,245820,507966,491550,491550,491550,491550,507934,245822,258172,131064,65528,32736,8064],[262142,524286,524286,524286,507904,245760,253952,122880,126976,61440,63488,30720,30720,15360,15360,15872,7680,7936,3840,3968,1920,1920,960,960,992,480,496,192],[8064,32736,131064,262140,254076,245820,491550,491550,491550,245820,254076,262140,131064,131064,262140,254076,507966,491550,491550,491550,491550,491550,507966,254076,262140,131064,32736,8064],[8064,32736,131056,131064,254204,507964,491582,491550,491550,491550,491550,507966,245820,254204,131064,131056,65504,32640,15872,7936,8064,3968,1984,992,496,496,240,64],[0,0,0,0,0,0,0,0,0,0,0,0,65520,65520,65520,65520,0,0,0,0,0,0,0,0,0,0,0,0],[16320,65520,131064,262140,516222,507966,1015839,983055,983055,983055,983055,983055,983055,983055,983055,983055,983055,983055,983055,983055,983055,1015839,507966,516222,262140,131064,65520,16320],[524280,524284,524284,524284,60,60,60,60,60,60,60,65532,65532,65532,65532,60,60,60,60,60,60,60,60,60,60,60,60,60]];
+function frame(s,layout,fine=false){
+ const {i,target,v,pot,live,choices}=s,[group,label]=controls[i],f=new Uint8Array(8192);
+ const width=(t,z=1)=>(6*t.length-1)*z;
+ function px(x,y,c=1){
+   if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=128||y<0||y>=64)throw Error('Pixel outside display '+x+' '+y);
+   f[y*128+x]=c;
+ }
+ function box(x,y,w,h,c=1){for(let u=0;u<w;u++)for(let j=0;j<h;j++)px(x+u,y+j,c)}
+ function text(x,y,t,z=1,c=1){
+   for(const ch of t){
+     font[ch.charCodeAt(0)-32].forEach((col,k)=>{for(let j=0;j<7;j++)if(col>>j&1)box(x+k*z,y+j*z,z,z,c)});
+     x+=6*z;
+   }
+ }
+ const center=(cx,y,t,z=1,c=1)=>text(Math.floor(cx-width(t,z)/2),y,t,z,c);
+ function guide(l,r,y,raw,pos=null){
+   if(raw===null)return;
+   const map=x=>l+round((r-l)*x/127),m=map(raw);
+   let p=pos===null?-10:map(pos);
+   if(p===m&&pos!==raw)p+=Math.sign(pos-raw);
+   for(let j=l;j<=r;j+=3)if(Math.abs(j-m)>2&&Math.abs(j-p)>3)px(j,y);
+   if(pos!==null)for(let k=-3;k<=3;k++){px(p+k,y+Math.abs(k)-2);px(p+k,y+2)}
+   box(m-2,y-2,5,5);if(pos!==null)box(m-1,y-1,3,3,0);
+ }
+ function path(points){
+   let prev=points[0];
+   for(const [x,y] of points){
+     const [l,h]=prev;
+     if(i>=7 && x!==l && Math.abs(y-h)>1){
+       const dir=Math.sign(y-h);
+       for(let n=h+dir;n!==y+dir;n+=dir)px(x,n);
+       prev=[x,y];continue;
+     }
+     const d=Math.max(1,x-l,Math.abs(y-h));
+     for(let j=1;j<=d;j++)px(l+round((x-l)*j/d),h+round((y-h)*j/d));
+     prev=[x,y];
+   }
+ }
+ function picture(t,x,y,w,h,columns){
+   const raw=v[t],u=s.scene==='same'?0:t;
+   const points=[];
+   if(i<=2){
+     const cutoff=i===1?raw:[48,86][u],res=i===2?raw:[102,53][u];
+     const mid=2+round(cutoff*(w-5)/127),q=res/127,base=round(.46*(h-1));
+     for(let j=0;j<w;j++){
+       const dx=(j-mid)*128/w;
+       const peak=base*q*Math.exp(-.5*(dx/(7-3.8*q))**2);
+       const fall=dx<=0?0:(h-1-base)*(1-Math.exp(-Math.pow(dx/11,1.55)));
+       points.push([x+j,y+round(base+fall-peak)]);
+     }
+     path(points);
+     const top=points[mid][1];
+     for(let z=top+3;z<y+h;z+=3)px(x+mid,z);
+     if(i===2)box(x+mid-1,top-1,3,3);
+   }else if(i<=6){
+     const a=u?[95,44,38,46]:[50,83,89,99],active=i-3;
+     a[active]=raw;
+     const pos=[0,round((w-1)*35/119*a[0]/127),0,round((w-1)*82/119),0];
+     pos[2]=pos[1]+round((w-1)*35/119*a[1]/127);
+     pos[4]=pos[3]+round((w-1)*37/119*a[3]/127);
+     const bottom=y+h-1,levels=[0,65535,a[2]*512,a[2]*512,0];
+     for(let k=0;k<4;k++){
+       const dx=pos[k+1]-pos[k],dy=levels[k+1]-levels[k],sample=ramp(levels[k],levels[k+1],a[k]);
+       const n=Math.max(1,dx*5);
+       for(let j=0;j<=n;j++)points.push([x+pos[k]+round(dx*j/n),bottom-round((h-1)*(levels[k]+dy*sample(j/n))/65535)]);
+     }
+     path(points);
+     if(columns){
+       const line=bottom+4;
+       box(x,line,pos[4]+1,1);box(x,line+10,pos[4]+1,1);
+       for(const p of pos)box(x+p,line,1,11);
+       for(let k=0;k<4;k++){
+         const l=pos[k],r=pos[k+1];
+         if(k===active)box(x+l,line,r-l+1,11);
+         if(a[k]&&r-l>=8)center(x+(l+r+1)/2,line+2,'ADSR'[k],1,+(k!==active));
+       }
+     }else{
+       const m=active===2?round((pos[2]+pos[3])/2):pos[active+1];
+       const row=bottom-round((h-1)*levels[active+1]/65535);
+       box(x+m-1,row-1,3,3);
+     }
+   }else{
+     const rate=i===7?raw:[42,90][u],delay=i===8?raw:[24,59][u],wave=i===9?raw:[2,1][u];
+     const begin=round((w-1)*52/119*delay/127),period=periods[rate]*(w-1)/119;
+     const amp=Math.floor((h-1)/2),mid=y+amp;
+     for(let j=0;j<w;j++){
+       const cycles=(j-begin)/period,phase=cycles-Math.floor(cycles);
+       const level=j<begin?0:wave===1?(phase<.5?1:-1):wave===2?1-Math.abs(4*((phase+.25)%1)-2):
+        [78,-44,37,-94,14,98,-63,54,22,-80,81,-15,66,-46,20,-82,47,94,-33][Math.floor(2*cycles)%19]/100;
+       points.push([x+j,mid-round(level*amp)]);
+     }
+     path(points);
+     if(i===8)box(x+begin-1,mid-1,3,3);
+   }
+ }
+ box(0,0,39,11);text(target===2?8:2,2,['TONE A','TONE B','BOTH'][target],1,0);
+ const caption=group+' '+label;
+ text(45,2,caption);
+ if(target<2){
+   const txt=value(s,target);
+   if(!layout)center(64,18,txt,4);
+   else{
+     const start=64-(txt.length*24-4)/2;
+     for(let k=0;k<txt.length;k++){
+       const glyph=big['0123456789-OF'.indexOf(txt[k])];
+       glyph.forEach((row,y)=>{for(let x=0;x<20;x++)if((row>>x)&1)px(start+24*k+x,18+y)});
+     }
+   }
+   if(v[target]===null)center(64,53,'RECALL PATCH');
+   else if(!choices)guide(4,123,56,v[target],live?null:pot);
+   return f;
+ }
+ const missing=v.includes(null),graph=i>0&&i<10&&!missing;
+ for(let t=0;t<2;t++){
+   const cy=26+t*25;
+   if(layout)box(0,cy-5,9,11);
+   text(2,cy-3,'AB'[t],1,+!layout);
+   if(fine && !choices){
+     [...value(s,t)].forEach((ch,k)=>small['0123456789-'.indexOf(ch)].forEach((row,y)=>{
+       for(let x=0;x<10;x++)if((row>>x)&1)px(12+k*12+x,cy-7+y);
+     }));
+   }else text(12,cy-7,value(s,t),2);
+   if(graph)picture(t,choices?51:41,cy-8,choices?75:85,17,false);
+   else if(!choices&&!missing)guide(43,124,cy,v[t]);
+ }
+ if(missing)center(84,35,'RECALL PATCH');
+ return f;
+}
+
+const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('[data-mode]')];
+const screens=$('screens');
+const options=[
+  [['Original · Enlarged 5 × 7','Each pixel in the small font occupies a 4 × 4 block.'],['Proposed · Native 20 × 28','The same height and position, with curves and diagonals drawn one pixel at a time.']],
+  [['Plain labels','A above B. The two scales are aligned for direct comparison.'],['Reversed labels','The black letters sit on yellow with the same padding as the BOTH badge.']],
+  [['Plain labels','Each row shows a separate Tone with its own settings.'],['Reversed labels','Only the A and B labels change. The values and graphs stay in place.']]
+];
+let mode=0,s,loop=0,initial,panes=[];
+const list=(id,items)=>$(id).replaceChildren(...items.map(([k,t])=>new Option(t,k)));
+function choose(n){
+ mode=n;
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
+ $('toneWrap').hidden=mode!==0;
+ list('param',(n===2?[1,2,3,4,5,6,7,8,9]:[0,10]).map(i=>[i,controls[i][0]+' '+controls[i][1]]));
+ $('digitsWrap').hidden=mode===0;
+ panes=options[mode].map(([title,desc],k)=>{
+   const a=document.createElement('article');
+   a.innerHTML='<h2></h2><div class="glass"><canvas width="128" height="64" role="img"></canvas></div><p></p>';
+   a.querySelector('h2').textContent=title;a.querySelector('p').textContent=desc;
+   const canvas=a.querySelector('canvas'),ctx=canvas.getContext('2d');
+   return {a,canvas,ctx,image:ctx.createImageData(128,64),layout:k};
+ });
+ screens.replaceChildren(...panes.map(p=>p.a));scenes();
+}
+function scenes(){
+ const stepped=controls[+$('param').value][4];
+ let items=mode?[['different','Different'],['equal','Equal values']]:stepped?[['different','Current choice']]:[['different','Below target'],['above','Above target'],['live','Picked up']];
+ if(mode&&!stepped)items.push(['limit','B near maximum']);
+ if(mode===2)items.push(['same','Identical Tones']);
+ if(!stepped)items.push(['missing',mode?'Missing B':'Unknown']);
+ list('scene',items);reset();
+}
+function stop(){cancelAnimationFrame(loop);loop=0;$('play').textContent='Play turn'}
+function reset(){
+ stop();
+ const scene=$('scene').value;
+ s=start(+$('param').value,mode?2:$('tone').selectedIndex,scene);
+ if(scene==='above')s.pot=118;
+ if(scene==='live')move(s,s.v[s.target]);
+ if(scene==='equal')s.v[1]=s.v[0];
+ const stepped=!!s.choices; $('digitsWrap').hidden=!mode||stepped;
+ $('knob').hidden=$('play').hidden=stepped;$('step').hidden=!stepped;
+ $('step').textContent=s.i===9?'Next wave':'Press Chorus';
+ $('knob').querySelector('label').textContent=s.i>=3&&s.i<=6?'Slider':'Pot';
+ $('play').hidden=stepped||s.v.includes(null);
+ panes.forEach(({a},k)=>{
+   a.querySelector('p').textContent=mode===1&&stepped&&k===0?'Chorus follows the same A and B order as the continuous controls.':options[mode][k][1];
+ });
+ initial=JSON.stringify(s);paint();
+}
+function paint(){
+ for(const {canvas,ctx,image,layout} of panes){
+   const pixels=frame(s,layout,$('digits').selectedIndex===1);
+   for(let k=0;k<pixels.length;k++){
+     const j=k*4,on=pixels[k];
+     image.data[j]=on?255:10;image.data[j+1]=on?222:13;image.data[j+2]=on?100:15;image.data[j+3]=255;
+   }
+   ctx.putImageData(image,0,0);
+   canvas.setAttribute('aria-label',s.target===2?'A '+value(s,0)+', B '+value(s,1):'Tone '+('AB'[s.target])+' '+value(s,s.target));
+ }
+ $('pot').value=s.pot;
+ let note;
+ if(s.v.includes(null))note='Waiting for the missing value. Moving the control leaves the sound unchanged.';
+ else if(s.choices)note=s.target===2?'Start from A and advance both to the same choice. The examples use the planned cycle button.':'Press to advance one step. The choice wraps after the last option.';
+ else if(s.target===2)note=s.v.includes(127)||s.v.includes(0)?
+   'One or both Tones have reached a limit. The other can still move. Reverse the control to see how the gap changes.':
+   'Both move by the same amount until one reaches a limit. No pickup is needed. Equal numbers can still have different shapes.';
+ else if(s.live)note='The triangle has gone and the square is filled. Further movement changes the value.';
+ else note='Move the open triangle towards the hollow square. Crossing silently picks up the value.';
+ $('note').textContent=note;
+}
+$('play').onclick=()=>{
+ if(loop){stop();return}
+ s=JSON.parse(initial);paint();
+ const p=s.pot,r=s.v[s.target],above=p>r;
+ const steps=s.target===2?[p,Math.min(127,p+42),Math.max(0,p-38),p]:
+   s.live?[p,114,18,p]:[p,r,r,above?10:114,above?108:21];
+ const then=performance.now();$('play').textContent='Stop';
+ function tick(now){
+   const time=Math.min(steps.length-1,(now-then)/1550),i=Math.floor(time),u=(1-Math.cos(Math.PI*(time-i)))/2;
+   move(s,round(steps[i]+((steps[i+1]??steps[i])-steps[i])*u));paint();
+   if(time>=steps.length-1)stop();else loop=requestAnimationFrame(tick);
+ }
+ loop=requestAnimationFrame(tick);
+};
+$('pot').oninput=e=>{stop();move(s,+e.target.value);paint()};
+$('step').onclick=()=>{advance(s);paint()};
+$('native').onclick=e=>e.target.setAttribute('aria-pressed',screens.classList.toggle('native'));
+$('digits').onchange=paint; $('reset').onclick=reset;
+$('scene').onchange=$('tone').onchange=reset;
+$('param').onchange=scenes;
+tabs.forEach((b,i)=>b.onclick=()=>choose(i));
+choose(0);
+</script>
+</html>

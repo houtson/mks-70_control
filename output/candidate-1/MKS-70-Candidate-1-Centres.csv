@@ -1,0 +1,138 @@
+part,centre_x_mm,centre_y_mm,layout_width_mm,layout_height_mm,rear_allowance_width_mm,rear_allowance_height_mm,layout_reference
+0B DCO 1 Range,11.60,35.00,6.5,6.5,7,7,cap
+0B DCO 1 Range LED 0,19.20,27.50,3,3,4,4,lens
+0B DCO 1 Range LED 1,19.20,32.50,3,3,4,4,lens
+0B DCO 1 Range LED 2,19.20,37.50,3,3,4,4,lens
+0B DCO 1 Range LED 3,19.20,42.50,3,3,4,4,lens
+0C DCO 1 Waveform,32.60,35.00,6.5,6.5,7,7,cap
+0C DCO 1 Waveform LED 0,40.20,27.50,3,3,4,4,lens
+0C DCO 1 Waveform LED 1,40.20,32.50,3,3,4,4,lens
+0C DCO 1 Waveform LED 2,40.20,37.50,3,3,4,4,lens
+0C DCO 1 Waveform LED 3,40.20,42.50,3,3,4,4,lens
+0D DCO 1 Coarse tune,27.50,65.00,14,14,12,16,knob
+0F DCO 1 Envelope depth,38.00,95.00,14,14,12,16,knob
+0E DCO 1 LFO depth,17.00,95.00,14,14,12,16,knob
+10 DCO 2 Range,57.60,35.00,6.5,6.5,7,7,cap
+10 DCO 2 Range LED 0,65.20,27.50,3,3,4,4,lens
+10 DCO 2 Range LED 1,65.20,32.50,3,3,4,4,lens
+10 DCO 2 Range LED 2,65.20,37.50,3,3,4,4,lens
+10 DCO 2 Range LED 3,65.20,42.50,3,3,4,4,lens
+11 DCO 2 Waveform,78.60,35.00,6.5,6.5,7,7,cap
+11 DCO 2 Waveform LED 0,86.20,27.50,3,3,4,4,lens
+11 DCO 2 Waveform LED 1,86.20,32.50,3,3,4,4,lens
+11 DCO 2 Waveform LED 2,86.20,37.50,3,3,4,4,lens
+11 DCO 2 Waveform LED 3,86.20,42.50,3,3,4,4,lens
+13 DCO 2 Coarse tune,63.00,65.00,14,14,12,16,knob
+14 DCO 2 Fine tune,84.00,65.00,14,14,12,16,knob
+16 DCO 2 Envelope depth,84.00,95.00,14,14,12,16,knob
+15 DCO 2 LFO depth,63.00,95.00,14,14,12,16,knob
+12 DCO 2 Cross-mod,102.60,35.00,6.5,6.5,7,7,cap
+12 DCO 2 Cross-mod LED 0,110.20,27.50,3,3,4,4,lens
+12 DCO 2 Cross-mod LED 1,110.20,32.50,3,3,4,4,lens
+12 DCO 2 Cross-mod LED 2,110.20,37.50,3,3,4,4,lens
+12 DCO 2 Cross-mod LED 3,110.20,42.50,3,3,4,4,lens
+1A Shared DCO Dynamics,102.60,65.00,6.5,6.5,7,7,cap
+1A Shared DCO Dynamics LED 0,110.20,57.50,3,3,4,4,lens
+1A Shared DCO Dynamics LED 1,110.20,62.50,3,3,4,4,lens
+1A Shared DCO Dynamics LED 2,110.20,67.50,3,3,4,4,lens
+1A Shared DCO Dynamics LED 3,110.20,72.50,3,3,4,4,lens
+1B Shared DCO Envelope mode,102.60,95.00,6.5,6.5,7,7,cap
+1B Shared DCO Envelope mode LED 0,110.20,87.50,3,3,4,4,lens
+1B Shared DCO Envelope mode LED 1,110.20,92.50,3,3,4,4,lens
+1B Shared DCO Envelope mode LED 2,110.20,97.50,3,3,4,4,lens
+1B Shared DCO Envelope mode LED 3,110.20,102.50,3,3,4,4,lens
+1C Mixer DCO 1 level,132.00,35.00,14,14,12,16,knob
+1D Mixer DCO 2 level,153.00,35.00,14,14,12,16,knob
+1E Mixer Envelope depth,142.50,65.00,14,14,12,16,knob
+1F Mixer Dynamics,126.60,95.00,6.5,6.5,7,7,cap
+1F Mixer Dynamics LED 0,134.20,87.50,3,3,4,4,lens
+1F Mixer Dynamics LED 1,134.20,92.50,3,3,4,4,lens
+1F Mixer Dynamics LED 2,134.20,97.50,3,3,4,4,lens
+1F Mixer Dynamics LED 3,134.20,102.50,3,3,4,4,lens
+20 Mixer Envelope mode,147.60,95.00,6.5,6.5,7,7,cap
+20 Mixer Envelope mode LED 0,155.20,87.50,3,3,4,4,lens
+20 Mixer Envelope mode LED 1,155.20,92.50,3,3,4,4,lens
+20 Mixer Envelope mode LED 2,155.20,97.50,3,3,4,4,lens
+20 Mixer Envelope mode LED 3,155.20,102.50,3,3,4,4,lens
+22 Filter Cutoff,178.00,35.00,14,14,12,16,knob
+23 Filter Resonance,201.00,35.00,14,14,12,16,knob
+21 Filter HPF step,218.60,35.00,6.5,6.5,7,7,cap
+21 Filter HPF step LED 0,226.20,27.50,3,3,4,4,lens
+21 Filter HPF step LED 1,226.20,32.50,3,3,4,4,lens
+21 Filter HPF step LED 2,226.20,37.50,3,3,4,4,lens
+21 Filter HPF step LED 3,226.20,42.50,3,3,4,4,lens
+24 Filter LFO depth,178.00,65.00,14,14,12,16,knob
+25 Filter Envelope depth,201.00,65.00,14,14,12,16,knob
+26 Filter Key follow,224.00,65.00,14,14,12,16,knob
+27 Filter Dynamics,184.10,95.00,6.5,6.5,7,7,cap
+27 Filter Dynamics LED 0,191.70,87.50,3,3,4,4,lens
+27 Filter Dynamics LED 1,191.70,92.50,3,3,4,4,lens
+27 Filter Dynamics LED 2,191.70,97.50,3,3,4,4,lens
+27 Filter Dynamics LED 3,191.70,102.50,3,3,4,4,lens
+28 Filter Envelope mode,207.10,95.00,6.5,6.5,7,7,cap
+28 Filter Envelope mode LED 0,214.70,87.50,3,3,4,4,lens
+28 Filter Envelope mode LED 1,214.70,92.50,3,3,4,4,lens
+28 Filter Envelope mode LED 2,214.70,97.50,3,3,4,4,lens
+28 Filter Envelope mode LED 3,214.70,102.50,3,3,4,4,lens
+29 VCA & chorus VCA level,129.00,134.00,14,14,12,16,knob
+3A VCA & chorus VCA mode,143.80,134.00,6.5,6.5,7,7,cap
+3A VCA & chorus VCA mode LED 0,151.40,131.50,3,3,4,4,lens
+3A VCA & chorus VCA mode LED 1,151.40,136.50,3,3,4,4,lens
+2A VCA & chorus VCA dynamics,123.60,162.00,6.5,6.5,7,7,cap
+2A VCA & chorus VCA dynamics LED 0,131.20,154.50,3,3,4,4,lens
+2A VCA & chorus VCA dynamics LED 1,131.20,159.50,3,3,4,4,lens
+2A VCA & chorus VCA dynamics LED 2,131.20,164.50,3,3,4,4,lens
+2A VCA & chorus VCA dynamics LED 3,131.20,169.50,3,3,4,4,lens
+2B VCA & chorus Chorus,143.80,162.00,6.5,6.5,7,7,cap
+2B VCA & chorus Chorus LED 0,151.40,157.00,3,3,4,4,lens
+2B VCA & chorus Chorus LED 1,151.40,162.00,3,3,4,4,lens
+2B VCA & chorus Chorus LED 2,151.40,167.00,3,3,4,4,lens
+2C LFO Waveform,249.60,35.00,6.5,6.5,7,7,cap
+2C LFO Waveform LED 0,257.20,30.00,3,3,4,4,lens
+2C LFO Waveform LED 1,257.20,35.00,3,3,4,4,lens
+2C LFO Waveform LED 2,257.20,40.00,3,3,4,4,lens
+2E LFO Rate,278.00,35.00,14,14,12,16,knob
+2D LFO Delay,301.00,35.00,14,14,12,16,knob
+2F Envelope 1 Attack,22.00,134.00,14,14,12,16,knob
+30 Envelope 1 Decay,43.00,134.00,14,14,12,16,knob
+31 Envelope 1 Sustain,64.00,134.00,14,14,12,16,knob
+32 Envelope 1 Release,85.00,134.00,14,14,12,16,knob
+33 Envelope 1 Key follow,100.60,134.00,6.5,6.5,7,7,cap
+33 Envelope 1 Key follow LED 0,108.20,126.50,3,3,4,4,lens
+33 Envelope 1 Key follow LED 1,108.20,131.50,3,3,4,4,lens
+33 Envelope 1 Key follow LED 2,108.20,136.50,3,3,4,4,lens
+33 Envelope 1 Key follow LED 3,108.20,141.50,3,3,4,4,lens
+34 Envelope 2 Attack,22.00,162.00,14,14,12,16,knob
+35 Envelope 2 Decay,43.00,162.00,14,14,12,16,knob
+36 Envelope 2 Sustain,64.00,162.00,14,14,12,16,knob
+37 Envelope 2 Release,85.00,162.00,14,14,12,16,knob
+38 Envelope 2 Key follow,100.60,162.00,6.5,6.5,7,7,cap
+38 Envelope 2 Key follow LED 0,108.20,154.50,3,3,4,4,lens
+38 Envelope 2 Key follow LED 1,108.20,159.50,3,3,4,4,lens
+38 Envelope 2 Key follow LED 2,108.20,164.50,3,3,4,4,lens
+38 Envelope 2 Key follow LED 3,108.20,169.50,3,3,4,4,lens
+Patch A/B BALANCE,176.00,134.00,14,14,12,16,knob
+Patch DUAL DETUNE,200.00,134.00,14,14,12,16,knob
+Patch KEY MODE,218.60,148.00,6.5,6.5,7,7,cap
+Patch KEY MODE LED 0,226.20,135.50,3,3,4,4,lens
+Patch KEY MODE LED 1,226.20,140.50,3,3,4,4,lens
+Patch KEY MODE LED 2,226.20,145.50,3,3,4,4,lens
+Patch KEY MODE LED 3,226.20,150.50,3,3,4,4,lens
+Patch KEY MODE LED 4,226.20,155.50,3,3,4,4,lens
+Patch KEY MODE LED 5,226.20,160.50,3,3,4,4,lens
+Patch PORTA TIME,176.00,162.00,14,14,12,16,knob
+Patch PORTAMENTO,194.60,162.00,6.5,6.5,7,7,cap
+Patch PORTAMENTO LED 0,202.20,154.50,3,3,4,4,lens
+Patch PORTAMENTO LED 1,202.20,159.50,3,3,4,4,lens
+Patch PORTAMENTO LED 2,202.20,164.50,3,3,4,4,lens
+Patch PORTAMENTO LED 3,202.20,169.50,3,3,4,4,lens
+OLED,278.00,73.00,58,31,61.5,39.5,window
+LOAD PATCH,255.00,102.00,12.5,6.5,10.1,10.1,cap
+LOAD TONE,278.00,102.00,12.5,6.5,10.1,10.1,cap
+MANUAL,301.00,102.00,12.5,6.5,10.1,10.1,cap
+BACK,263.00,126.00,12.5,6.5,10.1,10.1,cap
+DATA,292.00,126.00,22,22,16,16,knob
+SHIFT,297.00,165.00,24.2,19.5,15.6,15.6,trial opening
+EDIT TARGET,259.00,165.00,24.2,19.5,15.6,15.6,trial opening
+Target LED A,279.60,161.00,3,3,4,4,lens
+Target LED B,279.60,169.00,3,3,4,4,lens

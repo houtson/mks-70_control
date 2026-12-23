@@ -54,10 +54,12 @@ bool PanelController::hasPending() const {
 void PanelController::resetLink(Byte channel) {
     if (channel >= 1 && channel <= 16) channel_ = channel;
     invalidate(Target::Both);
+    editedTones_ = 0;
     paced_ = false;
 }
 
 void PanelController::invalidate(Target target) {
+    complete_ &= ~static_cast<Byte>(target);
     if (manualTone_ && includes(target, manualTone_ - 1)) stop();
     clearPending();
     for (auto& control : state_) {
@@ -88,6 +90,7 @@ void PanelController::setPosition(Byte address, Byte value) {
     if (index < 0 || !validPosition(index, value)) return;
     auto& control = state_[index];
     control.position = value;
+    control.absolutePosition = value;
     control.aligned = false;
     control.pending[0] = control.pending[1] = -1;
 }
@@ -98,6 +101,7 @@ void PanelController::move(Byte address, Byte position) {
     auto& control = state_[index];
     const int previous = control.position;
     control.position = position;
+    control.absolutePosition = position;
 
     if (direct_ || controls[index].kind == ControlKind::Selector) {
         for (unsigned tone = 0; tone < 2; ++tone) {
@@ -141,7 +145,7 @@ void PanelController::move(Byte address, Byte position) {
     }
 }
 
-bool PanelController::nudge(Byte address, int delta) {
+bool PanelController::nudge(Byte address, int delta, NudgeMode mode) {
     const int index = indexOf(address);
     if (index < 0 || controls[index].kind == ControlKind::Selector || manualActive() || delta == 0) return false;
     auto& control = state_[index];
@@ -156,10 +160,23 @@ bool PanelController::nudge(Byte address, int delta) {
             (known.source == Source::Unknown ? position : known.value);
         const int next = limit(base + delta);
         if (next != base) control.pending[tone] = next;
-        if (tone == 0 || target_ == Target::B) control.position = next;
+        if (mode == NudgeMode::MoveWidget && (tone == 0 || target_ == Target::B))
+            control.position = next;
     }
-    control.aligned = true;
+    // A panel encoder edits the sound while the absolute pot stays put.
+    control.aligned = mode == NudgeMode::MoveWidget;
     control.pickupPosition = control.pickupValue = control.position;
+    return true;
+}
+
+// A bench request provides an absolute value even after a Pico restart,
+// when a fresh Tone snapshot might not yet be available.
+bool PanelController::queueVcfProbe(Byte address, Byte value) {
+    if (target_ != Target::A || value > 127 || hasPending()) return false;
+    if (address != 0x22 && address != 0x23 && address != 0x25) return false;
+    auto& control = state_[indexOf(address)];
+    control.aligned = false;
+    control.pending[0] = value;
     return true;
 }
 
@@ -172,11 +189,25 @@ void PanelController::seed(Byte address, Target tone) {
     control.aligned = false;
 }
 
-bool PanelController::startManual() {
+bool PanelController::startManual(ManualSource source) {
     if (manualActive() || target_ == Target::Both) return false;
+    const unsigned tone = target_ == Target::A ? 0 : 1;
+    // Finish validating and freezing the snapshot before disturbing any edits.
+    for (unsigned i = 0; i < controlCount; ++i) {
+        const auto& def = controls[i];
+        if (source == ManualSource::WidgetPositions) {
+            manualValues_[i] = state_[i].position;
+        } else if (def.kind == ControlKind::Selector) {
+            const int choice = view(def.address).displayedChoice(def, tone);
+            if (choice < 0) return false;
+            manualValues_[i] = choice * def.stride;
+        } else {
+            if (state_[i].absolutePosition < 0) return false;
+            manualValues_[i] = state_[i].absolutePosition;
+        }
+    }
     clearPending();
     resetPickup();
-    for (unsigned index = 0; index < controlCount; ++index) manualValues_[index] = state_[index].position;
     manualTone_ = static_cast<Byte>(target_);
     manualProgress_ = 0;
     return true;
@@ -195,21 +226,42 @@ void PanelController::updateFromRack(unsigned index, unsigned tone, Byte value) 
 Feedback PanelController::receive(const Byte* message, unsigned length) {
     const Feedback feedback = vecoven::decode(message, length, channel_);
     if (feedback.kind == FeedbackKind::Recall) {
-        invalidate(feedback.tone ? static_cast<Target>(feedback.tone) : Target::Both);
+        const auto recalled = feedback.tone ? static_cast<Target>(feedback.tone) : Target::Both;
+        editedTones_ &= ~static_cast<Byte>(recalled);
+        invalidate(recalled);
     }
     if (feedback.kind == FeedbackKind::Snapshot) {
         invalidate(static_cast<Target>(feedback.tone));
+        auto& tone = tones_[feedback.tone - 1];
+        for (unsigned i = 0; i < sizeof tone.bytes; ++i) tone.bytes[i] = message[7 + i];
+        complete_ |= feedback.tone;
         for (unsigned index = 0; index < controlCount; ++index) {
             updateFromRack(index, feedback.tone - 1, message[7 + controls[index].address]);
         }
     }
     if (feedback.kind == FeedbackKind::Edit) {
+        editedTones_ |= feedback.tone;
         for (unsigned offset = 7; offset < length - 1; offset += 2) {
+            auto& tone = tones_[feedback.tone - 1];
+            if (message[offset] < sizeof tone.bytes)
+                tone.bytes[message[offset]] = message[offset + 1];
+            else complete_ &= ~feedback.tone;
             const int index = indexOf(message[offset]);
             if (index >= 0) updateFromRack(index, feedback.tone - 1, message[offset + 1]);
         }
     }
     return feedback;
+}
+
+void PanelController::applyWriteResult(Byte part, const ToneData& tone, Source source) {
+    if (part != 1 && part != 2) return;
+    invalidate(static_cast<Target>(part));
+    tones_[part - 1] = tone;
+    complete_ |= part;
+    if (source == Source::Rack) editedTones_ &= ~part;
+    else editedTones_ |= part;
+    for (unsigned i = 0; i < controlCount; ++i)
+        state_[i].tones[part - 1] = {tone.bytes[controls[i].address], source};
 }
 
 const EditBatch& PanelController::prepareEdits(uint32_t now) {
@@ -251,6 +303,10 @@ void PanelController::completeEdits(Byte sentCount) {
     }
     for (unsigned index = 0; index < sentCount; ++index) {
         const auto& frame = batch_.messages[index];
+        // Use the actual destination. A Both nudge can move only one
+        // part when the other is at a limit.
+        editedTones_ |= frame[6];
+        tones_[frame[6] - 1].bytes[frame[7]] = frame[8];
         state_[indexOf(frame[7])].tones[frame[6] - 1] = {frame[8], Source::Sent};
         if (manualActive() && ++manualProgress_ == controlCount) manualTone_ = 0;
     }
@@ -274,7 +330,8 @@ ControlView PanelController::view(Byte address) const {
         const unsigned tone = target_ == Target::A ? 0 : 1;
         if (control.tones[tone].source != Source::Unknown) pickup = control.aligned ? Pickup::Live : Pickup::Align;
     }
-    return {control.position, pickup, {control.tones[0], control.tones[1]}};
+    return {control.position, pickup, {control.tones[0], control.tones[1]},
+            {control.pending[0], control.pending[1]}};
 }
 
 int PanelController::nextChoice(Byte address) const {
@@ -282,23 +339,20 @@ int PanelController::nextChoice(Byte address) const {
     if (index < 0 || controls[index].kind != ControlKind::Selector) return -1;
     const auto& definition = controls[index];
     const auto& state = state_[index];
-    auto choice = [&definition](int value) {
-        const int option = value / definition.stride;
-        return option < definition.choices ? option : definition.choices - 1;
-    };
     int current = -1;
     for (unsigned tone = 0; tone < 2; ++tone) {
         if (!includes(target_, tone)) continue;
         const auto known = state.tones[tone];
         const int value = state.pending[tone] >= 0 ? state.pending[tone] :
             known.source == Source::Unknown ? -1 : known.value;
-        if (value < 0 || (current >= 0 && current != choice(value))) {
+        const int choice = definition.choiceIndex(value);
+        if (choice < 0 || (current >= 0 && current != choice)) {
             current = -1;
             break;
         }
-        current = choice(value);
+        current = choice;
     }
-    if (current < 0) current = choice(state.position);
+    if (current < 0) current = definition.choiceIndex(state.position);
     return ((current + 1) % definition.choices) * definition.stride;
 }
 

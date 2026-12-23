@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKS-70 · ADSR phase boxes</title>
+<style>
+:root{color-scheme:dark;--ink:#ffde64;--muted:#b7bdbe;--line:#3b4043;--glass:#0a0d0f}
+*{box-sizing:border-box}
+body{margin:0;background:#15181a;color:#f6f5ed;font:16px/1.42 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1152px;margin:auto;padding:25px 32px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-top:3px solid var(--ink);padding:14px 0 20px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.25;letter-spacing:-.045em}
+h2{font-size:19px;letter-spacing:-.02em;font-weight:600}
+h2 span,.tag{color:var(--ink);font:600 15px ui-monospace,monospace;margin-right:10px}
+.tag,small{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+.screens,.bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.glass{padding:10px;background:var(--glass);box-shadow:0 0 0 1px #34393c;border-radius:5px;margin:10px 0}
+p,small{color:var(--muted)}
+p{font-size:15px}
+button{font:inherit;font-size:14px;font-weight:600;background:#272c2e;color:inherit;border:1px solid #494e50;border-radius:5px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:4px}
+#play,button[aria-pressed=true]{color:#101314;background:var(--ink);border-color:var(--ink)}
+#play{min-width:108px}
+.row{justify-content:flex-start;gap:8px}
+.bench{border-block:1px solid var(--line);padding:20px 0;margin:22px 0 14px;align-items:center}
+.examples{margin-top:10px}
+#status{font:600 15px ui-monospace,monospace;color:var(--ink);margin:19px 0 9px}
+#bank{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.fader{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:8px 0 5px;border-radius:6px}
+.fader[data-active=true]{background:#292a25}
+.fader[data-active=true] button,.fader[data-active=true] output{color:var(--ink)}
+.fader button{font-size:14px;padding:2px 3px;background:none;border:1px solid transparent}
+.fader button:hover{border-color:var(--ink)}
+output{font:16px ui-monospace,monospace;color:var(--muted)}
+input[type=range]{appearance:none;writing-mode:vertical-lr;direction:rtl;width:46px;height:120px;cursor:pointer;background:transparent;margin:0}
+input::-webkit-slider-runnable-track{width:5px;background:#060809;border-radius:2px}
+input::-webkit-slider-thumb{appearance:none;border-radius:3px;margin-left:-15px;width:35px;height:21px;background:linear-gradient(#525759,#242627 42%,var(--ink) 43% 56%,#282b2c 57%,#414649);box-shadow:0 1px 5px #000;border:1px solid #606566}
+input::-moz-range-track{width:5px;background:#060809}
+input::-moz-range-thumb{width:35px;height:21px;background:linear-gradient(#525759,#242627 42%,var(--ink) 43% 56%,#282b2c 57%,#414649)}
+@media(max-width:740px){main{padding:16px}.screens,.bench{grid-template-columns:1fr;gap:15px}.glass{max-width:532px}.row{gap:6px}.bench{margin:16px 0 10px}.fader button{font-size:13px}button{padding:8px 10px}}
+@media print{body{background:white;color:#101010}main{padding:0}.glass{width:55.01mm;padding:0;box-shadow:none}.screens{grid-template-columns:1fr 1fr}header .row,.bench,footer,article p{display:none}h2 span,.tag{color:#111}}
+</style>
+<main>
+<header>
+<div><div class="tag">MKS-70 &nbsp; / &nbsp; OPTION A &nbsp; / &nbsp; 128 × 64 OLED</div><h1>ADSR phase boxes</h1></div>
+<div class="row" role="group" aria-label="Envelope"><button id="env0" aria-pressed="true">ENV 1</button><button id="env1" aria-pressed="false">ENV 2</button></div>
+</header>
+<div class="screens">
+<article><h2><span>01</span>Dotted guides</h2>
+<div class="glass"><canvas width="128" height="64" id="a" aria-label="Envelope with dotted guides and centred letters"></canvas></div>
+<p>Each letter sits between the dotted guides. The square fills at pickup.</p></article>
+<article><h2><span>02</span>Boxed letters</h2>
+<div class="glass"><canvas width="128" height="64" id="b" aria-label="Envelope with dotted guides and a one-pixel box for each stage"></canvas></div>
+<p>Each box spans its stage. The letter disappears when the stage is too narrow or its value reaches zero.</p></article>
+</div>
+<section class="bench">
+<div>
+<div class="row"><button id="play">Play demo</button><button id="match">Match faders</button><button id="pickup">Preview pickup</button></div>
+<div class="row examples"><button id="reset">All stages</button><button id="short">Short A &amp; R</button><button id="zero">Zero decay</button><button id="low">Zero sustain</button></div>
+<div id="status"></div>
+<p>Drag a fader to edit both views. Try <b>Short A &amp; R</b>, then raise Attack slowly to bring the A back.</p>
+</div>
+<div id="bank" aria-label="Envelope faders"></div>
+</section>
+<footer><p>128 × 64 pixels &nbsp;·&nbsp; One-pixel curves &nbsp;·&nbsp; 5 × 7 letters with a clear pixel on each side. Sustain sets the level of the held note. The release starts at a fixed position.</p></footer>
+</main>
+<script>
+const font=[[0,0,0,0,0],[0,0,95,0,0],[0,7,0,7,0],[20,127,20,127,20],[36,42,127,42,18],[67,35,8,98,97],[54,73,86,32,80],[0,0,7,0,0],[0,28,34,65,0],[0,65,34,28,0],[20,8,62,8,20],[8,8,62,8,8],[0,64,48,0,0],[8,8,8,8,8],[0,0,96,0,0],[64,48,8,6,1],[62,65,65,65,62],[0,66,127,64,0],[98,81,73,69,66],[34,65,73,73,54],[24,20,18,127,16],[39,69,69,69,57],[62,73,73,73,50],[1,97,17,9,7],[54,73,73,73,54],[38,73,73,73,62],[0,0,54,0,0],[0,64,54,0,0],[8,20,34,65,0],[20,20,20,20,20],[0,65,34,20,8],[2,1,89,9,6],[62,65,93,85,30],[126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,65,62],[127,73,73,73,65],[127,9,9,9,1],[62,65,73,73,58],[127,8,8,8,127],[0,65,127,65,0],[32,64,64,64,63],[127,8,20,34,65],[127,64,64,64,64],[127,2,12,2,127],[127,6,24,32,127],[62,65,65,65,62],[127,9,9,9,6],[30,33,33,49,94],[127,9,25,41,70],[38,73,73,73,50],[1,1,127,1,1],[63,64,64,64,63],[15,48,64,48,15],[127,32,24,32,127],[99,20,8,20,99],[3,4,120,4,3],[97,81,73,69,67],[0,127,65,65,0],[1,6,8,48,64],[0,65,65,127,0],[4,2,1,2,4],[64,64,64,64,64],[0,1,2,0,0],[32,84,84,84,120],[127,72,68,68,56],[56,68,68,68,40],[56,68,68,72,127],[56,84,84,84,88],[8,126,9,1,2],[12,82,82,82,62],[127,8,4,4,120],[0,68,125,64,0],[32,64,68,61,0],[127,16,16,40,68],[0,65,127,64,0],[124,4,24,4,120],[124,8,4,4,120],[56,68,68,68,56],[126,18,18,18,12],[12,18,18,18,126],[124,8,4,4,8],[72,84,84,84,36],[4,63,68,64,32],[60,64,64,32,124],[28,32,64,32,28],[60,64,56,64,60],[68,40,16,40,68],[14,80,80,80,62],[68,100,84,76,68],[8,8,54,65,0],[0,0,127,0,0],[0,65,54,8,8],[8,4,8,16,8]];
+const scale=[0,0,1,1,2,3,4,5,6,7,7,8,9,10,10,11,12,13,14,14,15,16,17,17,18,19,20,21,21,22,23,24,24,25,26,27,28,28,29,30,31,31,32,33,34,35,35,36,37,38,38,39,40,41,42,42,43,44,45,45,46,47,48,49,50,50,51,52,53,53,54,55,56,56,57,58,59,60,60,61,62,63,63,64,65,66,67,67,68,69,70,70,71,72,73,74,74,75,76,77,77,78,79,80,81,81,82,83,84,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,99,99,99];
+const names=['Attack','Decay','Sustain','Release'];
+const digits=raw=>String(scale[raw]).padStart(2,'0');
+const presets=[
+  {rack:[86,88,68,108],slider:[10,14,124,14],end:[10,113,97,13]},
+  {rack:[23,110,19,53],slider:[115,9,108,125],end:[94,54,82,118]}
+];
+function fresh(env=0){
+  const {rack,slider}=presets[env];
+  return {env,rack:rack.slice(),slider:slider.slice(),live:[false,false,false,false],active:0};
+}
+function move(s,i,n){
+  const before=s.slider[i], target=s.rack[i];
+  if(s.live[i])s.rack[i]=n;
+  else if((before-target)*(n-target)<=0)s.live[i]=true;
+  s.slider[i]=n;
+  s.active=i;
+}
+const duration=18;
+function matched(s){
+  s.slider=s.rack.slice();s.live.fill(true);return s;
+}
+function demo(t,env=0){
+  const s=fresh(env),p=presets[env];
+  if(t<2)return matched(s);
+  for(let i=0;i<4;i++){
+    const u=t-2-4*i;
+    if(u<0)break;
+    const ramp=(a,b,start,end)=>{
+      const v=Math.min(1,Math.max(0,(u-start)/(end-start)));
+      return Math.round(a+(b-a)*v*v*(3-2*v));
+    };
+    move(s,i,ramp(p.slider[i],p.rack[i],.65,1.95));
+    if(u>=2)move(s,i,ramp(p.rack[i],p.end[i],2.25,3.55));
+  }
+  return s;
+}
+// V1.06 module ADSR update, checked against docs/envelopes/check.py.
+// The 128 entries are the rate coefficients. Key follow is off.
+const coefficients=[65535, 61685, 58061, 54650, 51440, 48418, 45573, 42896, 40376, 38004, 35771, 33670, 31692, 29830, 28077, 26428, 24875, 23414, 22038, 20744, 19525, 18378, 17298, 16282, 15326, 14425, 13578, 12780, 12029, 11323, 10657, 10031, 9442, 8887, 8365, 7874, 7411, 6976, 6566, 6180, 5817, 5475, 5154, 4851, 4566, 4298, 4045, 3808, 3584, 3373, 3175, 2989, 2813, 2648, 2492, 2346, 2208, 2078, 1956, 1841, 1733, 1631, 1535, 1445, 1360, 1280, 1205, 1134, 1068, 1005, 946, 890, 838, 789, 743, 699, 658, 619, 583, 549, 516, 486, 457, 431, 405, 381, 359, 338, 318, 299, 282, 265, 250, 235, 221, 208, 196, 184, 174, 163, 154, 145, 136, 128, 121, 114, 107, 101, 95, 89, 84, 79, 74, 70, 66, 62, 58, 55, 52, 49, 46, 43, 41, 38, 36, 34, 32, 30];
+function trajectory(stage,rate,sustain){
+  const c=coefficients[rate], rising=stage===0;
+  const target=rising?65535:stage===1?sustain*512:0;
+  let level=rising?0:stage===1?65535:sustain*512;
+  const samples=[level];
+  while(level!==target){
+    const hi=level>>8;
+    const factor=rising?Math.min(255,319-hi):Math.max(1,hi-(target>>8));
+    const delta=Math.floor(c*factor/256);
+    if(!delta)break; // At very slow rates the quantised tail can stop early.
+    level=rising?(rate===0?65535:Math.min(target,level+delta)):Math.max(target,level-delta);
+    samples.push(level);
+  }
+  return samples;
+}
+function curveFraction(samples,t){
+  const last=samples.length-1;
+  if(!last)return t;
+  // Interpolate between ROM updates before rasterising.
+  const pos=t*last, k=Math.min(last-1,Math.floor(pos));
+  const v=samples[k]+(pos-k)*(samples[k+1]-samples[k]);
+  return (v-samples[0])/(samples[last]-samples[0]);
+}
+
+function frame(mode,s){
+  const out=new Uint8Array(128*64);
+  const pixel=(x,y,c=1)=>{
+    if(x<0||y<0||x>=128||y>=64)throw Error('outside screen '+x+' '+y);
+    out[128*y+x]=c;
+  };
+  const box=(x,y,w,h,c=1)=>{
+    for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)pixel(i,j,c);
+  };
+  function text(x,y,str,size=1,ink=1){
+    for(const letter of str){
+      const glyph=font[letter.charCodeAt(0)-32];
+      for(let i=0;i<5;i++)for(let j=0;j<7;j++)
+        if(glyph[i]&(1<<j))box(x+i*size,y+j*size,size,size,ink);
+      x+=6*size;
+    }
+  }
+  const i=s.active,raw=s.rack[i],pot=s.slider[i],live=s.live[i],boxed=mode==='b';
+  // Same header coordinates and 5x7 font as the breadboard filter display.
+  box(0,0,39,11);text(2,2,'TONE A',1,0);
+  text(45,1,'ENV '+(s.env+1));text(45,13,names[i].toUpperCase());
+  text(105,4,digits(raw),2);
+  const base=boxed?48:51,peak=24,up=86;
+  // Keep note-off fixed. A, D and R are durations. S is a level.
+  function points([a,d,h,r]){
+    const ax=4+Math.round(35*a/127),dx=ax+Math.round(35*d/127);
+    const sy=base-Math.round((base-peak)*h/127);
+    return [[4,base],[ax,peak],[dx,sy],[up,sy],[up+Math.round(37*r/127),base]];
+  }
+  function contour(values,ghost){
+    const pts=points(values);
+    let phase=0;
+    for(let j=0;j<4;j++){
+      const [x,y]=pts[j],[x2,y2]=pts[j+1],w=x2-x,h=y2-y;
+      const steps=Math.max(w,Math.abs(h));
+      if(!steps)continue;
+      const samples=j!==2 && w && h?
+        trajectory(j===3?2:j,values[j],values[2]):null;
+      let px=-1,py=-1;
+      function dot(cx,cy){
+        if(cx===px&&cy===py)return;
+        if(!ghost)pixel(cx,cy);
+        else if(phase++%5<3)pixel(cx,cy);
+        px=cx;py=cy;
+      }
+      // Draw the same one-pixel stroke in both views, closing steep gaps.
+      const count=samples?steps*6:steps;
+      for(let k=0;k<=count;k++){
+        const cx=x+Math.round(w*k/count);
+        const cy=y+Math.round(samples?h*curveFraction(samples,k/count):h*k/count);
+        if(k>0)while(Math.abs(cy-py)>1)dot(cx,py+Math.sign(cy-py));
+        dot(cx,cy);
+      }
+    }
+    return pts;
+  }
+  // Keep the guides and frames attached to the stored contour during pickup.
+  const anchors=points(s.rack);
+  const top=53,bottom=63;
+  for(const [x,y] of anchors){
+    for(let row=boxed?50:62;row>=y+2;row-=3)pixel(x,row);
+    if(boxed)box(x,top,1,bottom-top+1);
+  }
+  if(boxed){
+    // Adjacent phases share a single divider. Zero-width phases collapse onto it.
+    const left=anchors[0][0],width=anchors[4][0]-left+1;
+    box(left,top,width,1);
+    box(left,bottom,width,1);
+  }
+  for(let j=0;j<4;j++){
+    const left=anchors[j][0],right=anchors[j+1][0];
+    if(s.rack[j]!==0 && right-left>=8)
+      text(Math.round((left+right)/2)-2,boxed?top+2:56,'ADSR'[j]);
+  }
+  if(!live && pot!==raw){
+    const preview=s.rack.slice();preview[i]=pot;
+    contour(preview,true);
+  }
+  const pts=contour(s.rack,false);
+  const [x,y]=i===2?[Math.round((pts[2][0]+up)/2),pts[2][1]]:pts[i+1];
+  box(x-2,y-2,6,6);
+  if(!live)box(x-1,y-1,4,4,0);
+  return out;
+}
+const el=id=>document.getElementById(id);
+const displays=['a','b'].map(mode=>{
+  const ctx=el(mode).getContext('2d');
+  return {ctx,mode,img:ctx.createImageData(128,64)};
+});
+let env=0,t=0,playing=false;
+let manual=false,last=performance.now();
+const states=[demo(0,0),demo(0,1)];
+function selectStage(i){
+  playing=false;manual=true;states[env].active=i;paint();
+}
+const faders=names.map((name,i)=>{
+  const block=document.createElement('div');
+  block.className='fader';
+  block.innerHTML='<button type="button">'+name+'</button><input aria-label="'+name+'" type="range" min="0" max="127" step="1"><output></output>';
+  el('bank').append(block);
+  const [btn,input,output]=block.children;
+  btn.onclick=()=>selectStage(i);
+  input.onpointerdown=()=>selectStage(i);
+  input.oninput=()=>{
+    playing=false;manual=true;
+    move(states[env],i,+input.value);paint();
+  };
+  return {block,input,output};
+});
+function paint(){
+  const s=states[env],i=s.active;
+  for(const {ctx,mode,img} of displays){
+    const bits=frame(mode,s);
+    for(let p=0;p<bits.length;p++){
+      const j=p*4,on=bits[p];
+      img.data[j]=on?255:10;img.data[j+1]=on?222:13;img.data[j+2]=on?100:15;img.data[j+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+  }
+  faders.forEach(({block,input,output},j)=>{
+    block.dataset.active=String(i===j);
+    input.value=s.slider[j];output.textContent=digits(s.slider[j]);
+    input.setAttribute('aria-valuetext',digits(s.slider[j]));
+  });
+  for(let j=0;j<2;j++)el('env'+j).setAttribute('aria-pressed',String(env===j));
+  el('status').textContent=names[i]+' · '+(s.live[i]?'Live':s.slider[i]<s.rack[i]?'Raise fader to pick up':'Lower fader to pick up');
+  el('play').textContent=playing?'Pause demo':manual||!t?'Play demo':'Resume';
+}
+function restart(){
+  manual=false;playing=true;t=0;last=performance.now();states[env]=demo(0,env);paint();
+}
+el('play').onclick=()=>{
+  if(manual)return restart();
+  playing=!playing;last=performance.now();paint();
+};
+function example(values,stage){
+  playing=false;manual=true;
+  const s=states[env]=fresh(env);
+  if(values)s.rack=values;
+  else if(env===1)s.rack[0]=60;
+  s.active=stage;matched(s);paint();
+}
+el('reset').onclick=()=>example(null,0);
+el('short').onclick=()=>example([10,100,54,13],3);
+el('zero').onclick=()=>example([90,0,76,100],1);
+el('pickup').onclick=()=>{
+  playing=false;manual=true;
+  const s=states[env];s.active=0;
+  s.slider[0]=s.rack[0]>63?18:108;s.live[0]=false;paint();
+};
+el('match').onclick=()=>{
+  playing=false;manual=true;matched(states[env]);paint();
+};
+el('low').onclick=()=>example([86,88,0,108],2);
+for(let j=0;j<2;j++)el('env'+j).onclick=()=>{
+  if(env===j)return;
+  env=j;t=0;
+  if(playing)restart();else{manual=true;paint();}
+};
+paint();
+setInterval(()=>{
+  if(!playing)return;
+  const now=performance.now();
+  t=(t+Math.min(100,now-last)/1000)%duration;last=now;
+  states[env]=demo(t,env);paint();
+},50);
+</script>
+</html>

@@ -7,6 +7,8 @@ namespace mks70 {
 enum class Source : Byte { Unknown, Sent, Rack };
 enum class Pickup : Byte { Waiting, Align, Live, Relative, Direct, Stepped };
 enum class ControlKind : Byte { Fader, Pot, Selector };
+enum class ManualSource : Byte { WidgetPositions, PhysicalPanel };
+enum class NudgeMode : Byte { MoveWidget, KeepPot };
 
 struct ControlDefinition {
     Byte address;
@@ -14,6 +16,13 @@ struct ControlDefinition {
     ControlKind kind;
     Byte stride;
     Byte choices;
+
+    // Native feedback can fall between the representative send values.
+    int choiceIndex(int value) const {
+        if (!stride || value < 0) return -1;
+        const int option = value / stride;
+        return option < choices ? option : choices - 1;
+    }
 };
 
 template <typename... Labels> constexpr Byte choiceCount(Labels...) { return sizeof...(Labels); }
@@ -41,7 +50,16 @@ struct ToneValue {
 struct ControlView {
     Byte position{};
     Pickup pickup{};
+    // Last transmitted or received value for A and B, independent of position.
     ToneValue tones[2]{};
+    // A queued gesture has not yet changed either Tone's known value or source.
+    int pending[2]{-1, -1};
+
+    // A button has no physical position. LEDs and physical MANUAL must agree.
+    int displayedChoice(const ControlDefinition& def, unsigned tone) const {
+        if (tones[tone].source == Source::Unknown) return -1;
+        return def.choiceIndex(pending[tone] >= 0 ? pending[tone] : tones[tone].value);
+    }
 };
 
 struct EditBatch {
@@ -66,10 +84,11 @@ public:
     void setDirect(bool direct);
     void setPosition(Byte address, Byte value);
     void move(Byte address, Byte position);
-    bool nudge(Byte address, int delta);
+    bool nudge(Byte address, int delta, NudgeMode mode = NudgeMode::MoveWidget);
+    bool queueVcfProbe(Byte address, Byte value);
     void seed(Byte address, Target tone);
 
-    bool startManual();
+    bool startManual(ManualSource source = ManualSource::WidgetPositions);
     void stop();
     bool hasPending() const;
     bool manualActive() const { return manualTone_ != 0; }
@@ -80,6 +99,13 @@ public:
     MidiFrame loadTone(Byte tone, Byte number) const { return vecoven::loadTone(channel_, tone, number); }
     const EditBatch& prepareEdits(uint32_t now);
     void completeEdits(Byte sentCount);
+    // A/B bitmask of observed edits since the last native recall. This
+    // records edit history, not confirmation of unsaved data on the rack.
+    Byte editedTones() const { return editedTones_; }
+    const ToneData* fullTone(Byte part) const {
+        return (part == 1 || part == 2) && (complete_ & part) ? &tones_[part - 1] : nullptr;
+    }
+    void applyWriteResult(Byte part, const ToneData& tone, Source source);
 
     ControlView view(Byte address) const;
     int nextChoice(Byte address) const;
@@ -89,6 +115,8 @@ private:
         ToneValue tones[2]{};
         int pending[2]{-1, -1};
         Byte position{};
+        // Relative encoder nudges can move a widget without moving its pot.
+        int absolutePosition{-1};
         bool aligned{};
         int pickupPosition{};
         int pickupValue{};
@@ -106,6 +134,9 @@ private:
     uint32_t lastSend_{};
     unsigned nextControl_{};
     Byte channel_{1};
+    Byte editedTones_{};
+    ToneData tones_[2]{};
+    Byte complete_{};
     Byte manualTone_{};
     Byte manualProgress_{};
     Target target_{Target::A};

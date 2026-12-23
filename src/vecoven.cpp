@@ -68,6 +68,13 @@ Feedback decode(const Byte* message, unsigned length, Byte channel) {
     if (operation == 0x36 && tone && length >= 10 && length % 2 == 0) {
         return {FeedbackKind::Edit, group};
     }
+    // Internal bank only. Cartridge user Tones are not slots 051–100.
+    if (operation == 0x37 && tone && group == 1 && length == 69 &&
+        payload[0] == 0 && payload[1] < 50) {
+        Feedback feedback{FeedbackKind::StoredTone, 0, payload[1]};
+        readName(feedback.name, payload + 2, 10, false);
+        return feedback;
+    }
     if (operation == 0x37 && message[5] == 0x30 && (group == 1 || group == 2) &&
         length == 106 && payload[0] == 0 && payload[1] < 64) {
         for (unsigned index = 2; index < 98; ++index) {

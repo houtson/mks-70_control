@@ -1,0 +1,21 @@
+trial,emulated_second,step,balance,A_slot,B_slot,A_cutoff,B_cutoff,edit_flags_hex,patch_buffer_equal,A_buffer_equal,B_buffer_equal
+edits,15,saved working copy,83,49,41,80,96,0e,True,True,True
+edits,17,ignored Tone overwrite then recall A049,83,49,41,89,96,0c,True,False,True
+edits,18,replay A cutoff,83,49,41,80,96,0e,True,True,True
+edits,20,ignored Tone copy then recall A039,83,39,41,42,96,0c,False,False,True
+edits,22,reselect A049 and replay A cutoff,83,49,41,80,96,0e,True,True,True
+edits,24,ignored Patch overwrite then recall I-A2,64,49,41,89,65,00,False,False,False
+edits,26,replay balance A B,83,49,41,80,96,0e,True,True,True
+edits,28,ignored Save As then recall I-A1,64,39,41,42,65,00,False,False,False
+edits,31,recall I-A2 and replay balance A B,83,49,41,80,96,0e,True,True,True
+edits,37,successful writes and recall I-A2,83,49,41,80,96,00,True,False,False
+snapshots,15,saved working copy,83,49,41,80,96,0e,True,True,True
+snapshots,17,recall wrong contents A049,83,49,41,11,96,0c,True,False,True
+snapshots,18,restore A APR,83,49,41,80,96,0e,True,True,True
+snapshots,20,recall wrong contents I-A2,38,39,41,42,65,00,False,False,False
+snapshots,21,restore Patch APR,83,49,41,42,65,08,True,False,False
+snapshots,23,restore A and B APR,83,49,41,80,96,0e,True,True,True
+snapshots,35,verified A049,83,49,41,80,96,0c,True,True,True
+snapshots,37,ignored B write then recall B041,83,49,41,80,65,08,True,True,False
+snapshots,38,restore B APR only,83,49,41,80,96,0c,True,True,True
+snapshots,42,successful writes and recall I-A2,83,49,41,80,96,00,True,True,True

@@ -64,3 +64,11 @@ endfunction()
 
 add_vcf_firmware(mks70_cutoff 1)
 add_vcf_firmware(mks70_vcf 3)
+add_vcf_firmware(mks70_panel 3)
+target_compile_definitions(mks70_panel PRIVATE MKS70_PANEL=1)
+
+add_vcf_firmware(mks70_navigation 3)
+target_sources(mks70_navigation PRIVATE navigation.cpp midi_debug.cpp)
+target_compile_definitions(mks70_navigation PRIVATE MKS70_PANEL=1 MKS70_NAVIGATION=1)
+
+target_link_libraries(mks70_navigation PRIVATE hardware_flash)

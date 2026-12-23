@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKS-70 · Tone control allocation</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#191e20;color:#f4f5f2;font:16px/1.5 system-ui,sans-serif;max-width:1060px;padding:26px 22px 50px}
+header{border-top:3px solid #ffe26b;padding-top:16px}
+h1{font-size:clamp(25px,4vw,36px);font-weight:600;letter-spacing:-.03em;margin:0}
+small,b,summary{color:#ffe26b}small{font:bold 13px monospace;letter-spacing:.1em}
+p{color:#c5cbce;margin:6px 0 16px;max-width:80ch}
+button,select{font:inherit;color:inherit;background:#272e31;border:1px solid #687378;border-radius:4px;padding:7px 11px;cursor:pointer}
+button:hover,select:hover{border-color:#ffe26b}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#save{margin-left:auto}
+#counts{position:sticky;top:0;border-bottom:1px solid #697573;padding:12px 0;background:#191e20;display:flex;gap:6px 22px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#counts b{font-size:1.3em}
+details{padding:10px 0}summary{cursor:pointer}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:15px;align-items:start}
+section{background:#22292c;padding:4px 14px 9px;border:1px solid #3d474c}
+h2{font-size:16px;font-weight:600;letter-spacing:.02em;margin:7px 0}
+label{display:flex;align-items:center;gap:10px;border-top:1px solid #394347;padding:5px 0}
+label span{flex:1}code{color:#9cabaf;font-size:13px}select{width:147px;font-size:15px;padding:5px 6px}
+.extra{color:#ffe26b;border-color:#ab9450;background:#302e23}
+footer{font-size:14px;padding-top:15px}
+@media(max-width:600px){body{padding:12px}#counts{font-size:14px;gap:3px 10px}#save{margin:0}label{gap:6px;font-size:14px}select{width:118px;font-size:14px}section{padding:3px 9px}}
+</style>
+<header><small>MKS-70 · PANEL STUDY</small><h1>Tone control allocation</h1>
+<p>Choose a dedicated control or Extra Params for each Tone parameter. A and B share one panel. The compact layout is a starting proposal.</p></header>
+<nav aria-label="Layout"><button id="compact">Compact proposal</button><button id="all">All direct</button><button id="save">Export CSV</button></nav>
+<div id="counts" role="status"></div>
+<details open><summary id="extra"></summary><p id="preview"></p></details>
+<div id="list"></div>
+<footer><p>LED totals include two Tone indicators. Button totals cover parameter selectors only. The encoder, target, MANUAL and any dedicated menu key are separate. Addresses are hexadecimal.</p>
+<p>Offline planning only. Changing a selection updates the page address. Bookmark it to keep a layout or export a CSV for review. This page sends no MIDI and leaves firmware unchanged.</p></footer>
+<script>
+// Snapshot of src/panel_controls.def in panel order. The proposed physical panel
+// uses rotary controls for continuous values outside the ADSR stages.
+const rows = [
+ ["0B", "DCO 1", "Range", "Button", 4],
+ ["0C", "DCO 1", "Waveform", "Button", 4],
+ ["0D", "DCO 1", "Coarse tune", "Pot", 0],
+ ["0E", "DCO 1", "LFO depth", "Pot", 0],
+ ["0F", "DCO 1", "Envelope depth", "Pot", 0],
+ ["10", "DCO 2", "Range", "Button", 4],
+ ["11", "DCO 2", "Waveform", "Button", 4],
+ ["13", "DCO 2", "Coarse tune", "Pot", 0],
+ ["14", "DCO 2", "Fine tune", "Pot", 0],
+ ["15", "DCO 2", "LFO depth", "Pot", 0],
+ ["16", "DCO 2", "Envelope depth", "Pot", 0],
+ ["12", "DCO 2", "Cross-mod", "Button", 4],
+ ["1C", "Mixer", "DCO 1 level", "Pot", 0],
+ ["1D", "Mixer", "DCO 2 level", "Pot", 0],
+ ["1E", "Mixer", "Envelope depth", "Pot", 0],
+ ["1F", "Mixer", "Dynamics", "Button", 4],
+ ["20", "Mixer", "Envelope mode", "Button", 4],
+ ["22", "Filter", "Cutoff", "Pot", 0],
+ ["23", "Filter", "Resonance", "Pot", 0],
+ ["24", "Filter", "LFO depth", "Pot", 0],
+ ["25", "Filter", "Envelope depth", "Pot", 0],
+ ["26", "Filter", "Key follow", "Pot", 0],
+ ["21", "Filter", "HPF step", "Button", 4],
+ ["27", "Filter", "Dynamics", "Button", 4],
+ ["28", "Filter", "Envelope mode", "Button", 4],
+ ["29", "VCA & chorus", "VCA level", "Pot", 0],
+ ["3A", "VCA & chorus", "VCA mode", "Button", 2],
+ ["2A", "VCA & chorus", "VCA dynamics", "Button", 4],
+ ["2B", "VCA & chorus", "Chorus", "Button", 3],
+ ["1A", "Shared DCO", "Dynamics", "Button", 4],
+ ["1B", "Shared DCO", "Envelope mode", "Button", 4],
+ ["2C", "LFO", "Waveform", "Button", 3],
+ ["2E", "LFO", "Rate", "Pot", 0],
+ ["2D", "LFO", "Delay", "Pot", 0],
+ ["2F", "Envelope 1", "Attack", "Slider", 0],
+ ["30", "Envelope 1", "Decay", "Slider", 0],
+ ["31", "Envelope 1", "Sustain", "Slider", 0],
+ ["32", "Envelope 1", "Release", "Slider", 0],
+ ["33", "Envelope 1", "Key follow", "Button", 4],
+ ["34", "Envelope 2", "Attack", "Slider", 0],
+ ["35", "Envelope 2", "Decay", "Slider", 0],
+ ["36", "Envelope 2", "Sustain", "Slider", 0],
+ ["37", "Envelope 2", "Release", "Slider", 0],
+ ["38", "Envelope 2", "Key follow", "Button", 4]
+];
+const compact = '1A,1B,1F,20,27,28,2A,33,38';
+const el=id=>document.getElementById(id);
+const fields=[];
+let last,section;
+for(const [address,group,name,hardware,leds] of rows){
+ if(group!==last){
+   section=document.createElement('section');
+   section.append(document.createElement('h2'));
+   section.firstChild.textContent=group;
+   el('list').append(section);last=group;
+ }
+ const label=document.createElement('label');
+ const code=document.createElement('code'),title=document.createElement('span');
+ code.textContent=address;title.textContent=name;
+ const input=document.createElement('select');
+ input.setAttribute('aria-label',group+' '+name);
+ input.add(new Option(leds?'Button · '+leds+' LEDs':hardware,'direct'));
+ input.add(new Option('Extra Params','extra'));
+ input.onchange=()=>refresh(true);
+ label.append(code,title,input);section.append(label);fields.push(input);
+}
+function refresh(write){
+ const counts={Pot:0,Slider:0,Button:0},extra=[],ids=[];
+ let leds=2;
+ rows.forEach(([addr,group,name,kind,n],i)=>{
+  const menu=fields[i].value==='extra';fields[i].classList.toggle('extra',menu);
+  if(menu){extra.push(group+' / '+name);ids.push(addr)}
+  else{counts[kind]++;leds+=n}
+ });
+ const metrics=[[rows.length-extra.length,'direct'],[extra.length,'extra'],[counts.Pot,'pots'],[counts.Slider,'sliders'],[counts.Button,'buttons'],[leds,'LEDs']];
+ el('counts').innerHTML=metrics.map(([n,k])=>'<span><b>'+n+'</b> '+k+'</span>').join('');
+ el('extra').textContent='Extra Params ('+ids.length+')';
+ el('preview').textContent=extra.join('   ·   ')||'All Tone parameters have dedicated controls.';
+ if(write)location.replace('#'+(ids.join(',')||'direct'));
+}
+function loadLayout(value,write){
+ const ids=value==='direct'?[]:(value||compact).split(',');
+ fields.forEach((field,i)=>field.value=ids.includes(rows[i][0])?'extra':'direct');
+ refresh(write);
+}
+el('compact').onclick=()=>loadLayout(compact,true);
+el('all').onclick=()=>loadLayout('direct',true);
+el('save').onclick=()=>{
+ const data=[['Address','Group','Parameter','Access','Option LEDs','Encoder layout']];
+ rows.forEach(([addr,group,name,kind,n],i)=>{
+   const extra=fields[i].value==='extra';
+   data.push(['0x'+addr,group,name,extra?'Extra Params':kind,extra?0:n,extra?(n?'B - stepped':'A - continuous'):'']);
+ });
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([data.map(row=>row.join(',')).join('\r\n')+'\r\n'],{type:'text/csv'}));
+ link.download='MKS-70-panel.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+window.onhashchange=()=>loadLayout(location.hash.slice(1),false);
+loadLayout(location.hash.slice(1),false);
+</script>
+</html>

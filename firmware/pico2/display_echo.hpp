@@ -20,6 +20,7 @@ struct Snapshot {
 class SysExStream {
 public:
     unsigned feed(uint8_t byte);
+    bool partial() const { return used_ != 0; }
     void reset() { used_ = 0; }
     const uint8_t* data() const { return bytes_.data(); }
 

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKS-70 · Filter display study</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#ffde64;--muted:#b1b5b7;--line:#393d40;--black:#0a0d0f}
+body{margin:0;background:#141719;color:#f7f6f0;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1152px;margin:auto;padding:36px 32px}
+header,.bar,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-top:3px solid var(--ink);padding:15px 0 26px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.045em;font-weight:650;line-height:1.25}
+h2{font-weight:600;font-size:19px;letter-spacing:-.02em}
+h2 span{color:var(--ink);margin-right:10px;font:600 16px monospace}
+small,.tag{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tag{color:var(--ink)}
+.screens,.controls{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.glass{padding:10px;background:var(--black);box-shadow:0 0 0 1px #353b3f;border-radius:5px;margin:12px 0}
+p{color:var(--muted);font-size:15px}
+.controls{grid-template-columns:repeat(3,1fr);margin:20px 0}
+section{margin-top:24px;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.row{justify-content:flex-start;gap:10px}
+button{cursor:pointer;font:600 14px inherit;font-family:inherit;font-size:14px;font-weight:600;padding:10px 14px;border-radius:5px;background:#272b2e;border:1px solid #45494b;color:inherit}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+#play{background:var(--ink);border-color:var(--ink);color:var(--black);min-width:110px}
+output,#hint{color:var(--ink);font:600 16px ui-monospace,monospace}
+output{font-size:21px}
+input{width:100%;cursor:pointer;accent-color:var(--ink);margin:9px 0 0}
+footer{margin-top:17px}
+@media(max-width:760px){main{padding:18px}.screens,.controls{grid-template-columns:1fr}.controls{gap:14px}.glass{max-width:532px}section{margin-top:17px}}
+@media print{body{background:white;color:#111}main{padding:0}.glass{width:55.01mm;padding:0;box-shadow:none}.screens{grid-template-columns:1fr 1fr}section,footer,article p{display:none}small,.tag,h2 span{color:#111}}
+</style>
+<main>
+<header><div><div class="tag">MKS-70 &nbsp; / &nbsp; Tone A</div><h1>VCF cutoff &amp; resonance</h1></div><small>128 × 64 &nbsp; / &nbsp; 1-bit OLED</small></header>
+<div class="screens">
+<article><h2><span>A</span>Large readouts</h2>
+<div class="glass"><canvas id="a" aria-label="Large pot and MKS values with a filled low-pass response" width="128" height="64"></canvas></div>
+<p>The top pointer follows the pot. The bottom pointer marks the MKS cutoff. Turn in the direction of the arrow until they line up.</p></article>
+<article><h2><span>B</span>Curve preview</h2>
+<div class="glass"><canvas id="b" aria-label="Dotted pot preview and solid MKS response" width="128" height="64"></canvas></div>
+<p>The dotted line previews the pot setting. The solid line holds the MKS response until pickup, then follows the pot.</p></article>
+</div>
+<section>
+<div class="bar"><div class="row"><button id="play">Pause demo</button><button id="restart">Restart</button><button id="bench">Try cutoff 60 / res 21</button></div><span id="hint"></span></div>
+<div class="controls">
+<div><label for="pot">Cutoff pot <output id="potVal"></output></label><input type="range" id="pot" min="0" max="127"></div>
+<div><label for="cut">MKS cutoff <output id="cutVal"></output></label><input type="range" id="cut" min="0" max="127"></div>
+<div><label for="res">Resonance <output id="resVal"></output></label><input type="range" id="res" min="0" max="127"></div>
+</div>
+<p>Drag a slider to take control. Move MKS cutoff to set a fresh pickup target. Raise resonance to sharpen the peak. The numbers use the rack’s 0–99 scale. Pickup uses all 128 MIDI positions, so two matching numbers can still be a step apart.</p>
+</section>
+<footer><p>Offline simulation · The curve illustrates the filter shape. Print at 100% to compare both current screens at the OLED’s 55.01 × 27.49 mm active size.</p></footer>
+</main>
+<script id="screen">
+const font = [[0,0,0,0,0],[0,0,95,0,0],[0,7,0,7,0],[20,127,20,127,20],[36,42,127,42,18],[67,35,8,98,97],[54,73,86,32,80],[0,0,7,0,0],[0,28,34,65,0],[0,65,34,28,0],[20,8,62,8,20],[8,8,62,8,8],[0,64,48,0,0],[8,8,8,8,8],[0,0,96,0,0],[64,48,8,6,1],[62,65,65,65,62],[0,66,127,64,0],[98,81,73,69,66],[34,65,73,73,54],[24,20,18,127,16],[39,69,69,69,57],[62,73,73,73,50],[1,97,17,9,7],[54,73,73,73,54],[38,73,73,73,62],[0,0,54,0,0],[0,64,54,0,0],[8,20,34,65,0],[20,20,20,20,20],[0,65,34,20,8],[2,1,89,9,6],[62,65,93,85,30],[126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,65,62],[127,73,73,73,65],[127,9,9,9,1],[62,65,73,73,58],[127,8,8,8,127],[0,65,127,65,0],[32,64,64,64,63],[127,8,20,34,65],[127,64,64,64,64],[127,2,12,2,127],[127,6,24,32,127],[62,65,65,65,62],[127,9,9,9,6],[30,33,33,49,94],[127,9,25,41,70],[38,73,73,73,50],[1,1,127,1,1],[63,64,64,64,63],[15,48,64,48,15],[127,32,24,32,127],[99,20,8,20,99],[3,4,120,4,3],[97,81,73,69,67],[0,127,65,65,0],[1,6,8,48,64],[0,65,65,127,0],[4,2,1,2,4],[64,64,64,64,64],[0,1,2,0,0],[32,84,84,84,120],[127,72,68,68,56],[56,68,68,68,40],[56,68,68,72,127],[56,84,84,84,88],[8,126,9,1,2],[12,82,82,82,62],[127,8,4,4,120],[0,68,125,64,0],[32,64,68,61,0],[127,16,16,40,68],[0,65,127,64,0],[124,4,24,4,120],[124,8,4,4,120],[56,68,68,68,56],[126,18,18,18,12],[12,18,18,18,126],[124,8,4,4,8],[72,84,84,84,36],[4,63,68,64,32],[60,64,64,32,124],[28,32,64,32,28],[60,64,56,64,60],[68,40,16,40,68],[14,80,80,80,62],[68,100,84,76,68],[8,8,54,65,0],[0,0,127,0,0],[0,65,54,8,8],[8,4,8,16,8]];
+const scale = [0,0,1,1,2,3,4,5,6,7,7,8,9,10,10,11,12,13,14,14,15,16,17,17,18,19,20,21,21,22,23,24,24,25,26,27,28,28,29,30,31,31,32,33,34,35,35,36,37,38,38,39,40,41,42,42,43,44,45,45,46,47,48,49,50,50,51,52,53,53,54,55,56,56,57,58,59,60,60,61,62,63,63,64,65,66,67,67,68,69,70,70,71,72,73,74,74,75,76,77,77,78,79,80,81,81,82,83,84,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,99,99,99];
+const value = n => String(scale[n]).padStart(2,"0");
+const duration=11;
+function demo(t){
+  function glide(start,end,from,to){
+    const f=Math.max(0,Math.min(1,(t-start)/(end-start)));
+    return Math.round(from+(to-from)*f*f*(3-2*f));
+  }
+  const pot = t<4 ? glide(1,3.6,32,78) : t<5.7 ? glide(4,5.6,78,110)
+            : t<7.2 ? glide(5.7,7.2,110,52) : glide(9.5,10.7,52,78);
+  const res = t<7.2 ? 80 : t<8.3 ? glide(7.2,8.3,80,12) :
+              t<9.5 ? glide(8.3,9.5,12,119) : glide(9.5,10.7,119,80);
+  const live = pot>=78 || t>=3.6;
+  return {pot,cut:live?pot:78,res,live};
+}
+function change(s,key,n){
+  const v={...s,[key]:n};
+  if(key==='cut') v.live=n===s.pot;
+  if(key==='pot'){
+    if(s.live) v.cut=n;
+    else if((s.pot-s.cut)*(n-s.cut)<=0) v.live=true;
+  }
+  return v;
+}
+function frame(mode,{pot,cut,res,live}){
+  const out=new Uint8Array(8192);
+  function pixel(x,y,c=1){
+    if(x<0||y<0||x>=128||y>=64)throw Error('pixel out of bounds '+x+','+y);
+    out[128*y+x]=c;
+  }
+  function box(x,y,w,h,c=1){
+    for(let i=x;i<x+w;i++) for(let j=y;j<y+h;j++) pixel(i,j,c);
+  }
+  function text(x,y,str,k=1,c=1){
+    for(const letter of str){
+      const glyph=font[letter.charCodeAt(0)-32];
+      for(let i=0;i<5;i++)for(let b=0;b<7;b++)if(glyph[i]&(1<<b))box(x+i*k,y+b*k,k,k,c);
+      x+=6*k;
+    }
+  }
+  function arrow(x,y,d,n){
+    box(x-n,y,n*2+1,1);
+    for(let i=1;i<=3;i++)box(x+d*(n-i),y-i,1,2*i+1);
+  }
+  const big=mode==='a';
+  const direction=Math.sign(cut-pot);
+  box(0,0,39,11); text(2,2,'TONE A',1,0);
+  text(43,2,'VCF FREQ'); text(93,2,'RES '+value(res));
+  if(big){
+    if(!live){
+      text(2,17,'POT'); text(24,14,value(pot),2); arrow(62,20,direction,9);
+      text(82,17,'MKS');
+    }else{
+      box(2,15,31,11); text(6,17,'LIVE',1,0);
+      text(64,17,'CUTOFF');
+    }
+    text(104,14,value(cut),2);
+  }else{
+    if(!live){
+      for(let x=2;x<=14;x+=4)box(x,17,2,1);
+      text(19,14,'POT '+value(pot)); arrow(63,17,direction,5);
+      box(74,16,13,2); text(91,14,'MKS '+value(cut));
+    }else{
+      box(0,12,39,11); text(8,14,'LIVE',1,0);
+      box(55,16,13,2); text(73,14,'CUTOFF '+value(cut));
+    }
+  }
+  const pos=n=>Math.round(5+117*n/127);
+  const base=big?42:39, floor=57;
+  // A schematic response with a narrower, higher peak at higher resonance.
+  function response(x,raw){
+    const u=x-pos(raw), q=res/127, width=7-3.8*q;
+    const peak=(big?12:15)*q*Math.exp(-0.5*(u/width)**2);
+    const slope=(floor-base)*(1-Math.exp(-((Math.max(0,u)/11)**1.55)));
+    return Math.round(base+slope-peak);
+  }
+  function trace(raw,preview){
+    let last=response(0,raw),len=0;
+    for(let x=0;x<128;x++){
+      const y=response(x,raw);
+      if(big){
+        for(let k=y+3;k<=floor;k++)if(Math.abs(x-pos(cut))>1 && (live || Math.abs(x-pos(pot))>1) && k%3===0 && (x+2*(k/3))%4===0)pixel(x,k);
+      }
+      const dy=Math.sign(y-last), count=Math.max(1,Math.abs(y-last));
+      for(let i=1;i<=count;i++){
+        const py=last+i*dy;
+        if(preview){if(len%5<3)pixel(x,py);}
+        else box(x,py,1,2);
+        len++;
+      }
+      last=y;
+    }
+  }
+  if(!big&&!live)trace(pot,true);
+  trace(cut,false);
+  const target=pos(cut);
+  for(let y=response(target,cut)+3;y<=58;y+=3)pixel(target,y);
+  for(let i=0;i<=10;i++)box(Math.round(5+117*i/10),i%5===0?60:61,1,i%5===0?4:2);
+  box(target-4,60,9,4,0);
+  for(let i=0;i<4;i++)box(target-i,60+i,2*i+1,1);
+  if(big&&!live){
+    const p=pos(pot);
+    for(let i=0;i<4;i++)box(p-3+i,30+i,7-2*i,1);
+    for(let y=35;y<=58;y+=3)pixel(p,y);
+  }
+  return out;
+}
+</script>
+<script>
+const byId=id=>document.getElementById(id);
+const screens=['a','b'].map(mode=>{
+  const ctx=byId(mode).getContext('2d');
+  return {mode,ctx,image:ctx.createImageData(128,64)};
+});
+const keys=['pot','cut','res'];
+let t=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,manual=false;
+let state=demo(0),last=performance.now();
+function paint(){
+  for(const {mode,ctx,image} of screens){
+    const bits=frame(mode,state);
+    for(let i=0;i<bits.length;i++){
+      const on=bits[i],j=4*i;
+      image.data[j]=on?255:10; image.data[j+1]=on?222:13;
+      image.data[j+2]=on?100:15; image.data[j+3]=255;
+    }
+    ctx.putImageData(image,0,0);
+  }
+  for(const key of keys){
+    byId(key).value=state[key];
+    byId(key+'Val').textContent=value(state[key]);
+    byId(key).setAttribute('aria-valuetext',value(state[key]));
+  }
+  byId('hint').textContent=state.live?'LIVE · Pot controls cutoff':state.pot<state.cut?'PICKUP · Turn higher →':'PICKUP · Turn lower ←';
+  byId('play').textContent=playing?'Pause demo':manual?'Play demo':t?'Resume':'Play demo';
+}
+function tick(){
+  if(!playing)return;
+  const now=performance.now();
+  t=(t+Math.min(100,now-last)/1000)%duration;
+  last=now;
+  state=demo(t);
+  paint();
+}
+for(const key of keys){
+  const input=byId(key);
+  input.addEventListener('pointerdown',()=>{playing=false;paint()});
+  input.addEventListener('input',()=>{
+    playing=false;manual=true;state=change(state,key,+input.value);paint();
+  });
+}
+function restart(){
+  manual=false;t=0;playing=true;last=performance.now();state=demo(0);paint();
+}
+byId('play').onclick=()=>{
+  if(manual)return restart();
+  playing=!playing;last=performance.now();paint();
+};
+byId('restart').onclick=restart;
+byId('bench').onclick=()=>{
+  manual=true;playing=false;state={pot:32,cut:78,res:27,live:false};paint();
+};
+paint();
+setInterval(tick,50);
+</script>
+</html>

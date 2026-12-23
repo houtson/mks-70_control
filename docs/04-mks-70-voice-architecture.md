@@ -347,7 +347,7 @@ The sample-and-hold stages refresh distributed analogue CVs while the CPU proces
 
 This is the prior analysis's functional summary, not a verified original-firmware parameter matrix; confirm the available envelope/velocity combinations and exact VCA source choices in the owner's manual. DCO, mixer and VCF envelope selections can include normal/inverted polarity according to the original analysis; the VCA can also operate in gate mode.
 
-Potential firmware enhancements include alternative envelope shapes, modulation routing, parameter scaling and update rates. Constraints include 8031 workload and the CV distribution hardware. The original control resolution, refresh rates and envelope algorithms remain to be established from firmware or measurements.
+Potential firmware enhancements include alternative envelope shapes, modulation routing, parameter scaling and update rates. Constraints include 8031 workload and the CV distribution hardware. The [V1.06 module ROM study](envelopes/README.md) verifies the digital envelope accumulator and stage calculations. Physical refresh timing and analogue output remain unmeasured.
 
 **Source:** Module block diagram and schematic; owner's manual tone parameter descriptions.
 

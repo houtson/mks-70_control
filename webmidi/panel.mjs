@@ -708,6 +708,7 @@ function sendRecall(bytes, label, slot, tone = null) {
       patchRecall = { number: patchRecall?.until > now ? null : bytes[1], until: now + 1000 };
     }
     forgetFeedback(tone);
+    if (!tone && target !== "1") selectTarget("1");
     recalled.set(tone ?? "patch", { slot, confirmed: false });
     log("TX", bytes, label);
     status(`${label} sent · check the rack or MIDI input for confirmation.`);
@@ -915,6 +916,7 @@ function receive(event) {
     if (!result.tone) patchRecall = { number: result.number, until: performance.now() + 1000 };
     if (!shared || (manual && !shared.engine.manual_active())) cancelSending("Rack recall");
     forgetFeedback(result.tone, Boolean(shared));
+    if (!result.tone && target !== "1") selectTarget("1");
     if (!result.tone || result.number < 100) {
       recalled.set(result.tone ?? "patch", { slot: result.number + (result.tone ? 1 : 0), confirmed: true });
     }
@@ -1034,6 +1036,7 @@ mode.addEventListener("change", () => {
 $("target").addEventListener("change", event => selectTarget(event.target.value));
 function selectTarget(selection) {
   target = selection;
+  $("target").querySelector(`input[value="${target}"]`).checked = true;
   if (!manual) cancelSending("Edit target changed");
   pickup.clear();
   shared?.engine.select_target(target === "both" ? 3 : Number(target));
@@ -1185,7 +1188,6 @@ if (shared) {
     tap(pad) {
       if (pad === 1) {
         const next = { 1: "2", 2: "both", both: "1" }[target];
-        $("target").querySelector(`input[value="${next}"]`).checked = true;
         selectTarget(next);
         return;
       }

@@ -2,7 +2,7 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Configure Pico 2 VCF controller",
+            "label": "Configure Pico 2 project (SWD)",
             "type": "process",
             "command": "${userHome}/.pico-sdk/cmake/v3.31.5/bin/cmake",
             "args": [
@@ -18,7 +18,7 @@
         {
             "label": "Build Pico 2 VCF controller (SWD)",
             "type": "process",
-            "dependsOn": "Configure Pico 2 VCF controller",
+            "dependsOn": "Configure Pico 2 project (SWD)",
             "command": "${userHome}/.pico-sdk/ninja/v1.12.1/ninja",
             "args": ["-C", "${workspaceFolder}/firmware/pico2/build/swd", "mks70_vcf"],
             "group": {
@@ -40,6 +40,101 @@
                 "-c", "adapter speed 5000",
                 "-c", "program mks70_vcf.elf verify reset exit"
             ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Pico 2 configurable panel (SWD)",
+            "type": "process",
+            "dependsOn": "Configure Pico 2 project (SWD)",
+            "command": "${userHome}/.pico-sdk/ninja/v1.12.1/ninja",
+            "args": [
+                "-C",
+                "${workspaceFolder}/firmware/pico2/build/swd",
+                "mks70_panel"
+            ],
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Flash Pico 2 configurable panel (SWD)",
+            "type": "process",
+            "dependsOn": "Build Pico 2 configurable panel (SWD)",
+            "command": "${userHome}/.pico-sdk/openocd/0.12.0+dev/openocd",
+            "options": {
+                "cwd": "${workspaceFolder}/firmware/pico2/build/swd"
+            },
+            "args": [
+                "-s",
+                "${userHome}/.pico-sdk/openocd/0.12.0+dev/scripts",
+                "-f",
+                "interface/cmsis-dap.cfg",
+                "-f",
+                "target/rp2350.cfg",
+                "-c",
+                "adapter speed 5000",
+                "-c",
+                "program mks70_panel.elf verify reset exit"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Pico 2 encoder navigation (SWD)",
+            "type": "process",
+            "dependsOn": "Configure Pico 2 project (SWD)",
+            "command": "${userHome}/.pico-sdk/ninja/v1.12.1/ninja",
+            "args": [
+                "-C",
+                "${workspaceFolder}/firmware/pico2/build/swd",
+                "mks70_navigation"
+            ],
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Flash Pico 2 encoder navigation (SWD)",
+            "type": "process",
+            "dependsOn": "Build Pico 2 encoder navigation (SWD)",
+            "command": "${userHome}/.pico-sdk/openocd/0.12.0+dev/openocd",
+            "options": {
+                "cwd": "${workspaceFolder}/firmware/pico2/build/swd"
+            },
+            "args": [
+                "-s",
+                "${userHome}/.pico-sdk/openocd/0.12.0+dev/scripts",
+                "-f",
+                "interface/cmsis-dap.cfg",
+                "-f",
+                "target/rp2350.cfg",
+                "-c",
+                "adapter speed 5000",
+                "-c",
+                "program mks70_navigation.elf verify reset exit"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Measure Pico 2 performance for 30 seconds (SWD)",
+            "detail": "Read-only. Save the next 30 complete windows under build/swd.",
+            "type": "process",
+            "command": "python3",
+            "args": ["-B", "${workspaceFolder}/firmware/pico2/performance.py", "--seconds", "30", "--archive"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Read last 10 seconds of Pico 2 performance (SWD)",
+            "detail": "Read-only. Report recent activity without resetting the Pico.",
+            "type": "process",
+            "command": "python3",
+            "args": ["-B", "${workspaceFolder}/firmware/pico2/performance.py", "--last", "10"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Flash Pico 2 + load I-A1 test Patch (SWD)",
+            "detail": "Encoder navigation. Replaces unsaved rack edits with saved I-A1.",
+            "type": "process",
+            "dependsOn": "Flash Pico 2 encoder navigation (SWD)",
+            "command": "python3",
+            "args": ["-B", "${workspaceFolder}/firmware/pico2/midi_debug.py", "--load-test-ia1"],
             "problemMatcher": []
         }
     ]

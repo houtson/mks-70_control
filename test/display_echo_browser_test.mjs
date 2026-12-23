@@ -36,6 +36,13 @@ try {
     assert.equal(await state(),"Waiting for display");
     assert.equal(await $(".remote-display-cell").count(),32);
     assert.equal(await tx().then(a=>a.length),0);
+    const target=()=>$("#target input:checked").inputValue();
+    await $('#target input[value="2"]').evaluate(e=>e.click());
+    await receive([0xf0,0x41,0x34,2,0x24,0x20,1,0,0,0xf7]);
+    assert.equal(await target(),"2");
+    await receive([0xf0,0x41,0x34,2,0x24,0x30,1,0,0,0xf7]);
+    assert.equal(await target(),"1");
+    assert.equal(await $("#display-target").textContent(),"TONE A");
     const before=await $("#display-values").textContent();
 
     await receive(forChannel(recall,3));
@@ -83,8 +90,13 @@ try {
     assert.deepEqual(await tx(),[]);
     // 32 cells fit the display strip even on the narrow charcoal variant.
     assert.equal(await $("#remote-display-screen").evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+    await $('#target input[value="both"]').evaluate(e=>e.click());
+    assert.equal(await target(),"both");
+    await $("#recall-patch").evaluate(e=>e.click());
+    assert.equal(await target(),"1");
+    assert.deepEqual(await tx(),[[0xc3,0]]);
     assert.deepEqual(errors,[]);
-    console.log(`PASS ${query||"JavaScript panel"} (${width}px): actual frames, native IPR, input/channel reset, log and zero sends`);
+    console.log(`PASS ${query||"JavaScript panel"} (${width}px): actual frames, native IPR, input/channel reset, log and Patch target reset`);
     await page.close();
   }
 } finally { await browser.close(); }

@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKS-70 • Encoder menu study</title>
+<style>
+:root{color-scheme:dark;--gold:#ffda49;--muted:#b4babd;--line:#424748;--panel:#222628}
+*{box-sizing:border-box}body{background:#141719;color:#f6f4ed;margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1300px;padding:26px 28px;margin:auto}
+header,.bar,.controls,.meta,.tag{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.bar,.meta{justify-content:space-between}header{border-top:3px solid var(--gold);padding:16px 0 20px}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(28px,4vw,40px);line-height:1.18;letter-spacing:-.035em;margin:4px 0}
+h2{font-size:20px;font-weight:580;letter-spacing:-.02em}p{color:var(--muted);max-width:75ch}
+small,.tag,output{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+button,select{background:var(--panel);font:inherit;color:inherit;border-radius:5px;border:1px solid #565a5c;padding:8px 14px;cursor:pointer;min-height:40px}
+button:hover,select:hover{border-color:var(--gold)}button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#push,button[aria-pressed=true]{color:#17191a;background:var(--gold);border-color:var(--gold);font-weight:600}
+.bar{padding:14px 0;border-block:1px solid var(--line)}select{max-width:100%}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:22px 0 14px}
+.meta{margin-bottom:10px;align-items:baseline}.meta b{color:var(--gold);margin-right:6px}
+.display{display:grid;place-items:center;background:#080909;border-radius:5px;min-height:96px;padding:10px 0}
+canvas{display:block;image-rendering:pixelated;max-width:100%;height:auto;background:black}
+figcaption{font-size:15px;color:var(--muted);margin:12px 0}
+#hint{color:#f6f4ed}aside{border-left:3px solid var(--gold);padding-left:15px;margin:20px 0 24px}
+details{border-top:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font-size:18px;font-weight:600}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(264px,1fr));gap:20px;padding:16px 0}
+.gallery canvas{margin:0 auto}.gallery figcaption{text-align:center;margin:5px 0}footer{margin:12px 0;color:var(--muted);font-size:14px}
+#print{display:none}
+@media(max-width:900px){.grid{gap:10px}main{padding:18px 14px}.meta{min-height:56px;align-content:start}.meta small{font-size:10px}}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.meta{min-height:auto}.bar{position:sticky;top:0;background:#141719}button,select{font-size:14px;padding:6px 10px}.controls{gap:6px}}
+@page{size:A4 portrait;margin:13mm}
+@media print{:root{color-scheme:light;background:white}body{background:white;color:black;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{display:none}#print{display:block}#print p,#print small{color:black}
+#print h1{font-size:20pt}#print p{font-size:10pt;margin:2mm 0 4mm;max-width:none}#print h2{font-size:11pt}
+.proof{display:grid;grid-template-columns:repeat(3,55.01mm);gap:2.5mm 8mm}.proof canvas{width:55.01mm;height:27.49mm;max-width:none}
+.rule{margin:6mm 0 2mm;width:50mm;height:2mm;border:solid black;border-width:0 1px 1px}}
+</style>
+<main>
+<header><div><div class="tag">Binary Energy &nbsp; / &nbsp; MKS-70 &nbsp; · &nbsp; 128 × 64</div><h1>Encoder menus</h1>
+<p>Try the same turn in three layouts. These examples run offline and send no MIDI.</p></div>
+<div class="controls"><button id="zoom" aria-pressed="false">1× pixels</button><button id="paper">Print at panel size</button></div></header>
+<section class="bar" aria-label="Simulator">
+<div class="controls"><label for="scene">Screen</label><select id="scene"></select><button id="reset">Reset</button></div>
+<div class="controls"><button id="left" aria-label="Turn anticlockwise">← Turn</button><button id="push">Push</button><button id="right" aria-label="Turn clockwise">Turn →</button><button id="back">Back</button></div>
+</section>
+<div class="grid" id="compare"></div>
+<output id="position" aria-live="polite"></output>
+<aside><p id="hint"></p><p id="note"></p></aside>
+<details open><summary>B &nbsp; / &nbsp; From selecting a Tone to checking a write</summary><div id="gallery" class="gallery"></div></details>
+<details open><summary>B &nbsp; / &nbsp; Other menus and long names</summary><div id="more" class="gallery"></div></details>
+<footer>Use ← and → to turn, Enter to push and Escape to go back when focus is outside the controls. Home and End jump to list limits for this review. Result screens pause for inspection. Print on A4 at 100% and check the 50 mm line.</footer>
+</main>
+<section id="print">
+<small>Binary Energy &nbsp; / &nbsp; MKS-70 &nbsp; · &nbsp; Display study</small><h1>Encoder menus at panel size</h1>
+<p>Read each column at playing distance. Compare focus, the bank warning, long names and the position marker.</p>
+<div class="proof" id="proof"></div><div class="rule"></div><p>50 mm &nbsp; · &nbsp; Print at 100% &nbsp; · &nbsp; 55.01 × 27.49 mm active area. Check brightness and viewing angle on the OLED.</p>
+</section>
+<script>
+// Firmware lettering, menu labels and preset names copied into this offline study.
+const data = {"font":[[0,0,0,0,0],[0,0,95,0,0],[0,7,0,7,0],[20,127,20,127,20],[36,42,127,42,18],[67,35,8,98,97],[54,73,86,32,80],[0,0,7,0,0],[0,28,34,65,0],[0,65,34,28,0],[20,8,62,8,20],[8,8,62,8,8],[0,64,48,0,0],[8,8,8,8,8],[0,0,96,0,0],[64,48,8,6,1],[62,65,65,65,62],[0,66,127,64,0],[98,81,73,69,66],[34,65,73,73,54],[24,20,18,127,16],[39,69,69,69,57],[62,73,73,73,50],[1,97,17,9,7],[54,73,73,73,54],[38,73,73,73,62],[0,0,54,0,0],[0,64,54,0,0],[8,20,34,65,0],[20,20,20,20,20],[0,65,34,20,8],[2,1,89,9,6],[62,65,93,85,30],[126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,65,62],[127,73,73,73,65],[127,9,9,9,1],[62,65,73,73,58],[127,8,8,8,127],[0,65,127,65,0],[32,64,64,64,63],[127,8,20,34,65],[127,64,64,64,64],[127,2,12,2,127],[127,6,24,32,127],[62,65,65,65,62],[127,9,9,9,6],[30,33,33,49,94],[127,9,25,41,70],[38,73,73,73,50],[1,1,127,1,1],[63,64,64,64,63],[15,48,64,48,15],[127,32,24,32,127],[99,20,8,20,99],[3,4,120,4,3],[97,81,73,69,67],[0,127,65,65,0],[1,6,8,48,64],[0,65,65,127,0],[4,2,1,2,4],[64,64,64,64,64],[0,1,2,0,0],[32,84,84,84,120],[127,72,68,68,56],[56,68,68,68,40],[56,68,68,72,127],[56,84,84,84,88],[8,126,9,1,2],[12,82,82,82,62],[127,8,4,4,120],[0,68,125,64,0],[32,64,68,61,0],[127,16,16,40,68],[0,65,127,64,0],[124,4,24,4,120],[124,8,4,4,120],[56,68,68,68,56],[126,18,18,18,12],[12,18,18,18,126],[124,8,4,4,8],[72,84,84,84,36],[4,63,68,64,32],[60,64,64,32,124],[28,32,64,32,28],[60,64,56,64,60],[68,40,16,40,68],[14,80,80,80,62],[68,100,84,76,68],[8,8,54,65,0],[null,0,127,0,0],[0,65,54,8,8],[8,4,8,16,8]],"menu":["EXTRA PARAMS","PATCH","TONE A","TONE B","WRITE","ENCODER TEST","NAME CACHE","SETUP"],"display":["NAME FIRST","SLOT FIRST","DISPLAY ECHO"],"factory":["PIANO 1","E.GRAND 1","PIANO 3","CELLO SECT","ARCO STRNG","LO STRINGS","HI STRINGS","BEE-THREE","ORGAN 1","CALIOPE","PIPE ORGAN","DRYSTLDRUM","MUSIC BOX","WINDCHIMES","E. BASS","SYNTH BASS","SOUNDTRACK","HOLLOW PAD","FLUTE 1","FRETNOT 1","BIG OL PAD","STABBRASS2","POLYSYNTH2","GOWESTBRS2","GOWESTBRS1","POLY BRASS","GAMELANET","CELESTE 2","AGOGO BELL","SYNDULCIMR","GUITARCLAV","PERKEPIANO","PIANO 4","SYNC LEAD","SEQ*1","RECORDERS","BRIGHT BOW","STRINGS 1","STRINGS 2","CHOIR","MAY.S WIND","MARIMBA","METALLET","SYNTHBELL2","XMAS BELLS","VIBES","CHURCHBELL","RES BELL","KALIMBA 2","GOWESTVOX"],"extra":["DCO DYNAMICS","DCO ENV MODE","MIX DYNAMICS","MIX ENV MODE","VCF DYNAMICS","VCF ENV MODE","VCA DYNAMICS","ENV1 KEY FOL","ENV2 KEY FOL","VCF KEY FOL"]};
+const modes = ['Three rows','Four rows','Large focus'];
+const scenes = {
+ kind:'WRITE · Choose part',dest:'WRITE · Destination',review:'WRITE · Confirm',sent:'WRITE · Sent',check:'WRITE · Verify',
+ ok:'WRITE · Verified',problem:'WRITE · Mismatch',replay:'WRITE · Edits sent',unsure:'WRITE · Unverified',
+ menu:'Menu',extra:'Extra Params',patch:'Patch list',tone:'Tone list',load:'Load Tone',result:'Tone feedback',
+ setup:'Setup',display:'Main Display',cache:'Name Cache',test:'Encoder Test',missing:'WRITE · No source'
+};
+const pad=n=>String(n).padStart(3,'0');
+const patchId=i=>(i<64?'I':'C')+'-'+'ABCDEFGH'[i>>3&7]+(i%8+1);
+const patchName=i=>['MIDNIGHT STRINGS 1','MIDNIGHT STRINGS 2','SLOW BRASS','OCTAVE KEYS','FRETLESS','POLYSYNTH','SILVER LINE','MOTION'][i%8];
+const toneName=i=>i>=50?data.factory[i-50]:['WARM PAD','UNKNOWN','SLOW BRASS','SILK PIANO','BELL CHOIR','ARCO STRNG','SYNTH BASS','HOLLOW PAD'][i%8];
+const source=part=>part?'039':'083';
+const counts={kind:2,missing:2,dest:50,menu:8,extra:10,patch:128,tone:100,display:3,review:2,cache:2,load:2};
+const initial={dest:24,menu:4,extra:4,tone:82,display:1,patch:1,test:37};
+function state(page,i=initial[page]??0,part=0){
+ return {page,i,part,slot:['load','result'].includes(page)?82:24,saved:0};
+}
+function viewport(count,i,rows){
+ const first=Math.min(Math.max(0,i-1),Math.max(0,count-rows));
+ return {first,visible:Math.min(count,rows)};
+}
+function screen(mode,s){
+ const {page,i,part,slot}=s, letter=part?'B':'A', from=source(part), to=pad(slot+1);
+ const f=new Uint8Array(8192);
+ function rect(x,y,w,h,on=1){
+  if(![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<1||h<1||x+w>128||y+h>64)throw Error([page,x,y,w,h]);
+  for(let j=y;j<y+h;j++)f.fill(on,j*128+x,j*128+x+w);
+ }
+ function frame(x,y,w,h){rect(x,y,w,h);rect(x+1,y+1,w-2,h-2,0)}
+ function text(x,y,str,pitch=6,sy=1,on=1,end=128){
+  if(x<0||x+(str.length-1)*pitch+5>end||y+7*sy>64)throw Error(page+' overflow '+str);
+  for(const ch of str){
+   const g=data.font[ch.charCodeAt(0)-32];
+   if(!g)throw Error('Missing glyph '+ch);
+   g.forEach((col,a)=>{for(let b=0;b<7;b++)if(col>>b&1)rect(x+a,y+b*sy,1,sy,on)});
+   x+=pitch;
+  }
+ }
+ function title(str,info='',badge=false){
+  if(badge){rect(0,0,39,11);text(8,2,'BOTH',6,1,0)}
+  const edge=info?127-info.length*6:128;
+  text(badge?45:2,0,str,8,2,1,info?edge-3:edge);
+  if(info)text(edge,4,info);
+  rect(0,16,128,1);
+ }
+ function arrow(x,y){for(let a=0;a<4;a++)rect(x+a,y+a,1,7-2*a)}
+ function tick(x,y,on){for(let a=0;a<6;a++)rect(x+a,y+4-Math.abs(a-2),1,2,on)}
+ function list(count,label,{top=18,bottom=64,rows=mode===1?4:3,saved=-1}={}){
+  const {first,visible}=viewport(count,i,rows),bar=count>rows,w=bar?119:128;
+  if(bar){
+   const h=bottom-top,travel=h-4,thumb=Math.max(5,Math.round(travel*rows/count));
+   frame(121,top,7,h);rect(123,top+2+Math.round((travel-thumb)*first/(count-rows)),3,thumb);
+  }
+  const enlarge=mode===2&&bottom-top>=15*rows;
+  const height=bottom-top-(enlarge?4:0);
+  for(let k=0;k<visible;k++){
+   const idx=first+k, focus=idx===i, big=enlarge&&focus;
+   const offset=Math.floor(k*height/rows);
+   const y=top+offset+(enlarge&&idx>i?4:0),h=Math.floor((k+1)*height/rows)-offset+(big?4:0);
+   const inv=focus&&mode!==0;
+   if(inv)rect(0,y,w,h-1);
+   if(mode===0&&focus)arrow(2,y+Math.floor((h-7)/2));
+   const x=mode===0?10:4;
+   text(x,y+Math.floor((h-1-(big?14:7))/2),label(idx),6,big?2:1,inv?0:1,w-2);
+   if(idx===saved)tick(w-11,y+Math.floor((h-6)/2),inv?0:1);
+  }
+ }
+ function button(x,w,label,active){
+  if(active&&mode!==0)rect(x,51,w,13);
+  else frame(x,51,w,13);
+  if(active&&mode===0)arrow(x+3,54);
+  text(x+Math.floor((w-label.length*6+1)/2),54,label,6,1,active&&mode!==0?0:1,x+w-2);
+ }
+ function pair(a,b,choice,split=53){
+  button(0,split,a,choice===0);button(split+4,124-split,b,choice===1);
+ }
+ function foot(str){rect(0,50,128,1);text(3,54,str)}
+ function message(t,sub='',end=''){text(3,21,t,7,2);if(sub)text(3,40,sub);if(end)text(3,53,end)}
+ const writeTitle=()=>title('WRITE '+letter,'INT '+to);
+ switch(page){
+ case 'menu':title('MENU',(i+1)+'/8',true);list(8,j=>data.menu[j]);break;
+ case 'extra':title('EXTRA',(i+1)+'/10',true);list(10,j=>data.extra[j]);break;
+ case 'kind':case 'missing':
+  title('WRITE INTERNAL');list(2,j=>'TONE '+(j?'B':'A'),{rows:2,bottom:49});
+  foot(page==='missing'?'RECALL TONE '+(i?'B':'A')+' FIRST':'CHECK BANK FIRST');break;
+ case 'dest':title('WRITE '+letter+' INT',(i+1)+'/50');list(50,j=>pad(j+1)+' '+toneName(j));break;
+ case 'review':
+  title('WRITE + RELOAD '+letter);
+  text(3,20,'FROM  '+from+' '+toneName(+from-1));text(3,30,'TO  I-'+to+' '+toneName(slot));
+  text(3,41,'MAY AFFECT PATCHES');
+  pair('CANCEL','OVERWRITE',i);break;
+ case 'sent':writeTitle();message('WRITE SENT','WAIT FOR RECALL');break;
+ case 'check':writeTitle();message('VERIFYING','READING TONE '+letter);break;
+ case 'ok':writeTitle();message('VERIFIED',from===to?'':'LINK CHANGED',from===to?'':'SAVE PATCH TOO');break;
+ case 'problem':writeTitle();message('WRITE EXCEPTION','RESTORING EDITS');break;
+ case 'replay':writeTitle();message('EDITS SENT','SAVE NOT VERIFIED');button(39,50,'OK',true);break;
+ case 'unsure':
+  writeTitle();text(3,20,'UNVERIFIED',7);text(3,30,'COPY OF '+letter+from+' IN RAM');
+  text(3,40,['TURN TO CHOOSE','DISCARD COPY?','RESTORE EDITS?'][i]);
+  pair('DISCARD','RESTORE',i-1,62);break;
+ case 'patch':
+  title('PATCH',(i+1)+'/128');text(3,19,patchName(i));
+  list(128,j=>{const n=patchName(j);return patchId(j)+' '+(n.length>12?n.slice(0,8)+'..'+n.slice(-2):n)},{top:28,rows:3});break;
+ case 'tone':title('TONE '+letter,'RACK '+from);list(100,j=>pad(j+1)+' '+toneName(j));break;
+ case 'load':title('LOAD '+letter,to);text(3,21,toneName(slot),8,2);text(3,40,letter+' EDITS WILL BE LOST');pair('CANCEL','LOAD',i,62);break;
+ case 'result':title('TONE '+letter,to);message('RACK CONFIRMED','TONE DATA IN','BACK TO LIST');break;
+ case 'setup':title('SETUP');list(1,()=>'MAIN DISPLAY',{rows:3});text(4,37,data.display[s.saved]);foot('SAVED LOCALLY');break;
+ case 'display':title('MAIN DISPLAY');list(3,j=>data.display[j],{rows:3,saved:s.saved});break;
+ case 'cache':title('NAME CACHE');text(3,20,'P 64/64   T 50/50');text(3,31,'SAVED LOCALLY');text(3,41,'CLEAR LEARNED NAMES?');pair('CANCEL','CLEAR',i,62);break;
+ case 'test':title('ENCODER TEST');message('STEPS '+(i>=0?'+':'')+i,'BUTTON UP','PUSH ZERO   BACK');break;
+ default:throw Error(page);
+ }
+ return f;
+}
+const clamp=(i,n)=>Math.max(0,Math.min(n-1,i));
+function move(s,steps){
+ if(s.page==='unsure')s.i=steps>0?2:1;
+ else if(s.page==='test')s.i=Math.max(-9999,Math.min(9999,s.i+steps));
+ else if(counts[s.page])s.i=clamp(s.i+steps,counts[s.page]);
+}
+function action(s,back=false){
+ const {page,i,part,slot,saved}=s;
+ const go=(page,i=0,p=part,t=slot)=>Object.assign(s,{page,i,part:p,slot:t});
+ const menu=n=>go('menu',n);
+ if(back){
+  switch(page){
+   case 'unsure':s.i=0;break;
+   case 'dest':go('kind',part);break;
+   case 'review':go('dest',slot);break;
+   case 'display':go('setup');break;
+   case 'load':case 'result':go('tone',slot);break;
+   case 'sent':case 'check':case 'problem':case 'replay':case 'ok':break;
+   case 'tone':menu(2+part);break;
+   case 'menu':break;
+   default:menu({extra:0,patch:1,kind:4,missing:4,test:5,cache:6,setup:7}[page]);
+  }
+  return;
+ }
+ switch(page){
+  case 'menu':
+   if(i===2||i===3)go('tone',+source(i-2)-1,i-2);
+   else go(['extra','patch','','','kind','test','cache','setup'][i]);break;
+  case 'kind':go('dest',+source(i)<=50?+source(i)-1:0,i);break;
+  case 'dest':go('review',0,part,i);break;
+  case 'review':if(i)go('sent');else go('dest',slot);break;
+  case 'sent':go('check');break;
+  case 'check':go('ok');break;
+  case 'problem':go('replay');break;
+  case 'unsure':if(i===1)menu(4);if(i===2)go('problem');break;
+  case 'replay':case 'ok':menu(4);break;
+  case 'tone':go('load',0,part,i);break;
+  case 'load':if(i)go('result');else go('tone',slot);break;
+  case 'result':go('tone',slot);break;
+  case 'setup':go('display',saved);break;
+  case 'display':s.saved=i;menu(7);break;
+  case 'cache':menu(6);break;
+  case 'test':s.i=0;break;
+  case 'patch':menu(1);break;
+ }
+}
+const samples=[
+ ['Choose A or B','kind'],['Start of the bank','dest',0],['Middle of the bank','dest',24],['End of the bank','dest',49],
+ ['Review • Cancel','review'],['Review • Overwrite','review',1],['Readback','check'],['Match • Different slot','ok'],
+ ['Mismatch','problem'],['Replay • Still unsaved','replay'],['No reply • No default','unsure'],['Recovery • Restore','unsure',2]
+];
+const other=[
+ ['Menu • 5 of 8','menu'],['Extra Params','extra'],['Setup','setup'],['Tick marks current choice','display'],
+ ['Full 18-character name','patch'],['Cartridge boundary','patch',64],['Preset Tone','tone'],['Load confirmation','load'],
+ ['Name Cache','cache'],['Encoder Test','test'],['Missing source','missing'],['Unknown destination','review',0,1,1]
+];
+const proofs=[['menu'],['kind'],['dest',24],['review'],['review',1],['display'],['patch']];
+</script>
+<script>
+const $=id=>document.getElementById(id);
+let s=state('dest'),native=false;
+const notes=[
+ 'A small pointer marks focus. Wider spacing keeps the list open, but the pointer is small at a distance.',
+ 'The solid band follows the encoder. Four visible rows give useful context in long banks.',
+ 'The focused label grows taller. It stands out at a distance, but the rows shift as you turn.'
+];
+const help={
+ kind:'Choose one part. The lower line is a bank reminder. It stays put when the highlight moves.',
+ missing:'There is no complete Tone snapshot. Push stays here until a valid source is available.',
+ dest:'Turn through 001–050. Watch the rectangle track the visible rows. Push to review the selected slot.',
+ review:'Cancel starts selected. Turn clockwise to Overwrite, then push. Back returns to the list.',
+ sent:'The request has gone out. A send alone cannot confirm a save.',
+ check:'The rack reloads the destination for comparison. Choose Mismatch or Unverified above to inspect failures.',
+ ok:'A matching readback clears only the written part. A changed Tone assignment still needs a Patch save on the rack.',
+ problem:'When readback differs, the controller tries to put the working edits back. It never repeats the write automatically.',
+ replay:'The edits have been sent back. They remain unsaved. Push acknowledges the message.',
+ unsure:'Neither button starts selected. Turn left to discard the RAM copy or right to restore edits. Back disarms either choice.',
+ menu:'Turn one item at a time. Push to open the focused entry. The BOTH badge shows the edit target.',
+ extra:'The title and target stay fixed. Only the list and position change. Parameter editors are outside this study.',
+ patch:'The full name above the list identifies similar Patches. A single press recalls the highlighted Patch on the controller.',
+ tone:'The top right identifies the current rack Tone. Turn to browse a different destination and push to review.',
+ load:'Load replaces the edits on the chosen part. Start on Cancel and turn clockwise to select Load.',
+ result:'A confirmed recall and received Tone data are separate pieces of information.',
+ setup:'Main Display opens a list. The lower lines describe the current setting and its save status.',
+ display:'The tick shows the current setting. The cursor shows what a press would choose. No scrolling is needed.',
+ cache:'The counts and status describe the local name cache. Clear affects learned names on the Pico only.',
+ test:'The readout is information. Turn to count and push to zero it.'
+};
+function paint(c,mode,model){
+ const pixels=screen(mode,model),ctx=c.getContext('2d'),im=ctx.createImageData(128,64);
+ pixels.forEach((on,i)=>{const k=4*i;im.data[k]=255*on;im.data[k+1]=214*on;im.data[k+2]=49*on;im.data[k+3]=255});
+ ctx.putImageData(im,0,0);c.setAttribute('aria-label',modes[mode]+' • '+scenes[model.page]);
+}
+function canvas(parent){
+ const c=document.createElement('canvas');c.width=128;c.height=64;c.setAttribute('role','img');parent.append(c);return c;
+}
+for(const [key,label] of Object.entries(scenes))$('scene').add(new Option(label,key));
+const views=modes.map((mode,j)=>{
+ const fig=document.createElement('figure');
+ fig.innerHTML='<div class="meta"><h2><b>'+'ABC'[j]+'</b>'+mode+'</h2><small>'+['Pointer','Recommended','Magnified'][j]+'</small></div><div class="display"></div><figcaption>'+notes[j]+'</figcaption>';
+ $('compare').append(fig);return canvas(fig.querySelector('.display'));
+});
+function show(){
+ $('scene').value=s.page;
+ views.forEach((c,j)=>paint(c,j,s));
+ const count=counts[s.page];
+ $('position').textContent=scenes[s.page]+(count?'   /   '+(s.i+1)+' of '+count:'');
+ $('hint').textContent=help[s.page];
+ $('note').textContent=['sent','check','ok','problem'].includes(s.page)?
+  'Preview only • Push steps through timed states here. These screens advance automatically on the Pico.':
+  'Sample data • The preview pauses timeouts and returns to the menu in place of the main Patch display.';
+}
+function size(){views.forEach(c=>c.style.width=128*(native?1:Math.max(1,Math.floor(c.parentElement.clientWidth/128)))+'px')}
+function gallery(id,items){
+ for(const [label,page,i,part,slot] of items){
+  const fig=document.createElement('figure'),c=canvas(fig),m=state(page,i,part);
+  if(slot!==undefined)m.slot=slot;
+  paint(c,1,m);c.style.width='256px';
+  const cap=document.createElement('figcaption');cap.textContent=label;fig.append(cap);$(id).append(fig);
+ }
+}
+gallery('gallery',samples);gallery('more',other);
+modes.forEach((name,j)=>{const h=document.createElement('h2');h.textContent='ABC'[j]+'  /  '+name;$('proof').append(h)});
+for(const args of proofs)for(let j=0;j<3;j++)paint(canvas($('proof')),j,state(...args));
+$('zoom').onclick=()=>{native=!native;$('zoom').setAttribute('aria-pressed',String(native));size()};
+$('paper').onclick=()=>window.print();
+$('scene').onchange=()=>{s=state($('scene').value);show();$('scene').blur()};
+$('reset').onclick=()=>{s=state(s.page);show()};
+const ops={left:()=>move(s,-1),right:()=>move(s,1),push:()=>action(s),back:()=>action(s,true)};
+for(const [id,fn] of Object.entries(ops))$(id).onclick=()=>{fn();show()};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('select')||(e.target.matches('button')&&e.key==='Enter')||e.ctrlKey||e.altKey||e.metaKey)return;
+ const op={ArrowLeft:ops.left,ArrowRight:ops.right,Enter:ops.push,Escape:ops.back,Home:()=>move(s,-128),End:()=>move(s,128)}[e.key];
+ if(op){e.preventDefault();op();show()}
+});
+window.addEventListener('resize',size);size();show();
+</script>
+</html>

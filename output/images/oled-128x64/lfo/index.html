@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MKS-70 · LFO display study</title>
+<style>
+:root{color-scheme:dark;--ink:#ffde64;--muted:#b7bdbe;--line:#3b4043;--glass:#0a0d0f}
+*{box-sizing:border-box}
+body{margin:0;background:#15181a;color:#f6f5ed;font:16px/1.42 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1152px;margin:auto;padding:25px 32px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-top:3px solid var(--ink);padding:14px 0 20px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.25;letter-spacing:-.045em}
+h2{font-size:19px;letter-spacing:-.02em;font-weight:600}
+h2 span,.tag{color:var(--ink);font:600 15px ui-monospace,monospace;margin-right:10px}
+.tag,small{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+.screens,.bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.glass{padding:10px;background:var(--glass);box-shadow:0 0 0 1px #34393c;border-radius:5px;margin:10px 0}
+p,small{color:var(--muted)}
+p{font-size:15px}
+button{font:inherit;font-size:14px;font-weight:600;background:#272c2e;color:inherit;border:1px solid #494e50;border-radius:5px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:4px}
+#play,button[aria-pressed=true]{color:#101314;background:var(--ink);border-color:var(--ink)}
+#play{min-width:108px}
+.row{justify-content:flex-start;gap:8px}
+.bench{border-block:1px solid var(--line);padding:20px 0;margin:22px 0 14px;align-items:center}
+.examples{margin-top:10px}
+#status{font:600 15px ui-monospace,monospace;color:var(--ink);margin:19px 0 9px}
+
+.controls{display:grid;gap:18px;align-content:center}
+.control{display:grid;grid-template-columns:84px minmax(80px,1fr) 35px;align-items:center;gap:14px}
+input[type=range]{width:100%;accent-color:var(--ink);cursor:pointer;margin:0;height:32px}
+output{font:600 18px ui-monospace,monospace;color:var(--ink);text-align:right}
+#status{margin:14px 0 6px}
+#play{min-width:116px}
+#shapes button{flex:auto}
+#shapes{display:grid;grid-template-columns:repeat(3,1fr)}
+#shapes button{padding-inline:6px}
+footer p{font-size:14px}
+@media(max-width:740px){main{padding:16px}.screens,.bench{grid-template-columns:1fr;gap:20px}.glass{max-width:532px}.row{gap:6px}.bench{margin:16px 0 10px}button{padding:8px 10px}.controls{gap:12px}.actions{grid-row:2}}
+@media print{body{background:white;color:#101010}main{padding:0}.glass{width:55.01mm;padding:0;box-shadow:none}.screens{grid-template-columns:1fr 1fr}header .row,.bench,footer,article p{display:none}h2 span,.tag{color:#111}}
+</style>
+<main>
+<header>
+<div><div class="tag">MKS-70 &nbsp; / &nbsp; 128 × 64 OLED</div><h1>One LFO, three controls</h1></div>
+<div class="row" role="group" aria-label="Tone badge"><button id="toneA" aria-pressed="true">Tone A</button><button id="toneB" aria-pressed="false">Tone B</button></div>
+</header>
+<div class="screens">
+<article><h2><span>A</span>Full-height waveform</h2>
+<div class="glass"><canvas width="128" height="64" id="a" aria-label="LFO with the active control under the LFO heading"></canvas></div>
+<p>The name under LFO changes with the control. The waveform has the full width and height of the lower screen.</p></article>
+<article><h2><span>B</span>Highlighted control</h2>
+<div class="glass"><canvas width="128" height="64" id="b" aria-label="LFO with a row of WAVE, DELAY and RATE boxes and the active control inverted"></canvas></div>
+<p>The bottom row works like the envelope display. The selected box lights up and the other two stay in place.</p></article>
+</div>
+<section class="bench">
+<div class="actions">
+<div class="row"><button id="play">Play demo</button><button id="pickup">Preview pickup</button><button id="reset">Reset</button></div>
+<div id="status"></div>
+<p>Select a waveform or drag either slider. Use the Delay and Rate buttons to switch controls without changing the sound settings.</p>
+</div>
+<div class="controls">
+<div id="shapes" class="row" role="group" aria-label="Waveform">
+<button id="tri">Triangle</button><button id="sqr">Square</button><button id="rnd">Random</button>
+</div>
+<div class="control"><button id="delay">Delay</button><input type="range" id="d" min="0" max="127" aria-label="Delay"><output for="d" id="dv"></output></div>
+<div class="control"><button id="rate">Rate</button><input type="range" id="r" min="0" max="127" aria-label="Rate"><output for="r" id="rv"></output></div>
+</div>
+</section>
+<footer><p>Both screens use the same settings. The flat section represents delay. Closer cycles indicate a faster rate. The dotted preview shows where the pot would take the start or the first cycle. The timing is illustrative. This preview runs offline.</p></footer>
+</main>
+<script>
+const font=[[0,0,0,0,0],[0,0,95,0,0],[0,7,0,7,0],[20,127,20,127,20],[36,42,127,42,18],[67,35,8,98,97],[54,73,86,32,80],[0,0,7,0,0],[0,28,34,65,0],[0,65,34,28,0],[20,8,62,8,20],[8,8,62,8,8],[0,64,48,0,0],[8,8,8,8,8],[0,0,96,0,0],[64,48,8,6,1],[62,65,65,65,62],[0,66,127,64,0],[98,81,73,69,66],[34,65,73,73,54],[24,20,18,127,16],[39,69,69,69,57],[62,73,73,73,50],[1,97,17,9,7],[54,73,73,73,54],[38,73,73,73,62],[0,0,54,0,0],[0,64,54,0,0],[8,20,34,65,0],[20,20,20,20,20],[0,65,34,20,8],[2,1,89,9,6],[62,65,93,85,30],[126,9,9,9,126],[127,73,73,73,54],[62,65,65,65,34],[127,65,65,65,62],[127,73,73,73,65],[127,9,9,9,1],[62,65,73,73,58],[127,8,8,8,127],[0,65,127,65,0],[32,64,64,64,63],[127,8,20,34,65],[127,64,64,64,64],[127,2,12,2,127],[127,6,24,32,127],[62,65,65,65,62],[127,9,9,9,6],[30,33,33,49,94],[127,9,25,41,70],[38,73,73,73,50],[1,1,127,1,1],[63,64,64,64,63],[15,48,64,48,15],[127,32,24,32,127],[99,20,8,20,99],[3,4,120,4,3],[97,81,73,69,67],[0,127,65,65,0],[1,6,8,48,64],[0,65,65,127,0],[4,2,1,2,4],[64,64,64,64,64],[0,1,2,0,0],[32,84,84,84,120],[127,72,68,68,56],[56,68,68,68,40],[56,68,68,72,127],[56,84,84,84,88],[8,126,9,1,2],[12,82,82,82,62],[127,8,4,4,120],[0,68,125,64,0],[32,64,68,61,0],[127,16,16,40,68],[0,65,127,64,0],[124,4,24,4,120],[124,8,4,4,120],[56,68,68,68,56],[126,18,18,18,12],[12,18,18,18,126],[124,8,4,4,8],[72,84,84,84,36],[4,63,68,64,32],[60,64,64,32,124],[28,32,64,32,28],[60,64,56,64,60],[68,40,16,40,68],[14,80,80,80,62],[68,100,84,76,68],[8,8,54,65,0],[0,0,127,0,0],[0,65,54,8,8],[8,4,8,16,8]];
+const scale=[0,0,1,1,2,3,4,5,6,7,7,8,9,10,10,11,12,13,14,14,15,16,17,17,18,19,20,21,21,22,23,24,24,25,26,27,28,28,29,30,31,31,32,33,34,35,35,36,37,38,38,39,40,41,42,42,43,44,45,45,46,47,48,49,50,50,51,52,53,53,54,55,56,56,57,58,59,60,60,61,62,63,63,64,65,66,67,67,68,69,70,70,71,72,73,74,74,75,76,77,77,78,79,80,81,81,82,83,84,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,99,99,99];
+const digits=raw=>String(scale[raw]).padStart(2,'0');
+
+const names=['Wave','Delay','Rate'], shapes=['TRI','SQR','RND'];
+const initial=()=>({wave:0,d:52,r:72,active:2,ghost:null});
+function frame(mode,s,tone='A'){
+  const out=new Uint8Array(128*64);
+  const pixel=(x,y,c=1)=>{
+    if(x<0||y<0||x>=128||y>=64)throw Error('outside screen '+x+' '+y);
+    out[128*y+x]=c;
+  };
+  const box=(x,y,w,h,c=1)=>{
+    for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)pixel(i,j,c);
+  };
+  function text(x,y,str,size=1,ink=1){
+    for(const letter of str){
+      const glyph=font[letter.charCodeAt(0)-32];
+      for(let i=0;i<5;i++)for(let j=0;j<7;j++)
+        if(glyph[i]&(1<<j))box(x+i*size,y+j*size,size,size,ink);
+      x+=6*size;
+    }
+  }
+
+  const tabs=mode==='b',wave=s.active===0,delay=s.active===1;
+  const readout=wave?shapes[s.wave]:digits(delay?s.d:s.r);
+  box(0,0,39,11);text(2,2,'TONE '+tone,1,0);
+  if(tabs) text(45,4,'LFO',2);
+  else {text(45,1,'LFO');text(45,13,names[s.active].toUpperCase());}
+  text(129-12*readout.length,4,readout,2);
+  if(tabs){
+    const edges=[4,43,84,123];
+    box(4,53,120,1);box(4,63,120,1);
+    for(const x of edges)box(x,53,1,11);
+    names.forEach((label,i)=>{
+      const l=edges[i],r=edges[i+1],active=i===s.active;
+      if(active)box(l+1,54,r-l-1,9);
+      text(Math.round((l+r+1-6*label.length)/2),55,label.toUpperCase(),1,active?0:1);
+    });
+  }
+  const mid=tabs?34:43,amp=tabs?13:16;
+  const onset=d=>4+Math.round(52*d/127);
+  const cycle=r=>Math.round(68*Math.pow(14/68,r/127));
+  const x0=onset(s.d),period=cycle(s.r);
+  // Fixed random steps keep the trace stationary between edits.
+  const levels=[.78,-.44,.37,-.94,.14,.98,-.63,.54,.22,-.8,.81,-.15,.66,-.46,.2,-.82,.47,.94,-.33];
+  function path(start,len,end,dotted){
+    let lastY=mid,n=0;
+    function dot(x,y){if(!dotted||n++%4===0)pixel(x,y);}
+    for(let x=start;x<=end;x++){
+      let pos=(x-start)/len,phase=pos%1;
+      const height=s.wave===0?1-Math.abs(((phase+.25)%1)*4-2):
+                   s.wave===1?(phase<.5?1:-1):levels[Math.floor(2*pos)%levels.length];
+      const y=mid-Math.round(amp*height);
+      while(Math.abs(lastY-y)>1){lastY+=Math.sign(y-lastY);dot(x,lastY);}
+      dot(x,y);lastY=y;
+    }
+  }
+  const pickup=!wave && s.ghost!==null;
+  if(pickup){
+    if(delay){
+      const x=onset(s.ghost);
+      for(let y=mid-amp;y<=mid+amp;y+=3)pixel(x,y);
+    }else{
+      const len=cycle(s.ghost);
+      path(x0,len,Math.min(123,x0+len),true);
+    }
+  }
+  box(4,mid,x0-3,1);
+  path(x0,period,123,false);
+  if(!wave){
+    const mx=delay?x0:x0+Math.round(period/4);
+    const my=delay?mid:mid-Math.round(amp*(s.wave===2?levels[0]:1));
+    box(mx-2,my-2,6,6);
+    if(pickup)box(mx-1,my-1,4,4,0);
+  }
+  return out;
+}
+const duration=18;
+function demo(t){
+  const s=initial();
+  function ramp(a,b,start,finish){
+    const u=Math.min(1,Math.max(0,(t-start)/(finish-start)));
+    return Math.round(a+(b-a)*u*u*(3-2*u));
+  }
+  if(t<4){s.r=t<2?ramp(72,114,.5,1.85):ramp(114,54,2.1,3.6);}
+  else if(t<8){s.r=54;s.active=1;s.d=t<6?ramp(52,6,4.45,5.8):ramp(6,94,6.1,7.6);}
+  else if(t<12.5){s.active=0;s.r=54;s.d=94;s.wave=t<9.5?1:t<11?2:0;}
+  else if(t<15.5){s.active=1;s.r=54;s.d=ramp(94,52,14.1,15.35);if(t<14)s.ghost=ramp(12,94,12.95,14);}
+  else{s.r=ramp(54,72,17,17.8);if(t<16.95)s.ghost=ramp(110,54,15.85,16.95);}
+  return s;
+}
+const el=id=>document.getElementById(id);
+const views=['a','b'].map(mode=>{
+  const ctx=el(mode).getContext('2d');
+  return {ctx,mode,img:ctx.createImageData(128,64)};
+});
+let s=initial(),tone='A',playing=false,time=0,prev=0;
+function paint(){
+  for(const {ctx,mode,img} of views){
+    const bits=frame(mode,s,tone);
+    for(let i=0;i<bits.length;i++){
+      const j=4*i,on=bits[i];
+      img.data[j]=on?255:10;img.data[j+1]=on?222:13;img.data[j+2]=on?100:15;img.data[j+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+  }
+  const press=(id,value)=>el(id).setAttribute('aria-pressed',String(value));
+  ['tri','sqr','rnd'].forEach((key,k)=>press(key,k===s.wave));
+  for(const part of ['A','B'])press('tone'+part,tone===part);
+  ['d','r'].forEach((id,k)=>{
+    const active=s.active===k+1;
+    press(k?'rate':'delay',active);
+    const n=active&&s.ghost!==null?s.ghost:s[id];
+    el(id).value=n;el(id+'v').textContent=digits(n);el(id).setAttribute('aria-valuetext',digits(n));
+  });
+  el('play').textContent=playing?'Pause demo':time?'Resume demo':'Play demo';
+  el('pickup').textContent=s.ghost===null?'Preview pickup':'Match pot';
+  let note=s.active===0?['Triangle','Square','Random'][s.wave]:names[s.active]+' · Live';
+  if(s.ghost!==null)note=names[s.active]+' · Move '+(s.ghost<s[s.active===1?'d':'r']?'right':'left')+' to pick up';
+  el('status').textContent=note;
+}
+function manual(i){
+  playing=false;time=0;
+  if(i!==s.active)s.ghost=null;
+  s.active=i;
+}
+for(const part of ['A','B']) el('tone'+part).onclick=()=>{tone=part;paint();};
+['tri','sqr','rnd'].forEach((id,k)=>el(id).onclick=()=>{manual(0);s.wave=k;paint();});
+['d','r'].forEach((id,k)=>{
+  const activate=()=>{manual(k+1);paint();};
+  el(k?'rate':'delay').onclick=activate;
+  el(id).onpointerdown=activate;
+  el(id).oninput=()=>{
+    const n=+el(id).value;manual(k+1);
+    if(s.ghost!==null && (s.ghost-s[id])*(n-s[id])>0)s.ghost=n;
+    else {s.ghost=null;s[id]=n;}
+    paint();
+  };
+});
+el('reset').onclick=()=>{manual(2);s=initial();tone='A';paint();};
+el('pickup').onclick=()=>{
+  manual(s.active||2);
+  const key=s.active===1?'d':'r';
+  s.ghost=s.ghost===null?(s[key]>63?15:110):null;
+  paint();
+};
+el('play').onclick=()=>{
+  playing=!playing;prev=performance.now();
+  if(playing)s=demo(time);
+  paint();
+};
+setInterval(()=>{
+  if(!playing)return;
+  const now=performance.now();time=(time+Math.min(100,now-prev)/1000)%duration;prev=now;
+  s=demo(time);paint();
+},50);
+paint();
+</script>
+</html>

@@ -3,10 +3,50 @@
 
 #include <cassert>
 #include <cstring>
+#include <initializer_list>
 
 using namespace mks70;
 
+static void physicalManual() {
+    for (auto target : {Target::A, Target::B}) {
+        PanelController panel;
+        panel.selectTarget(target);
+        const Byte tone = static_cast<Byte>(target);
+        const auto source = ManualSource::PhysicalPanel;
+        Byte apr[67]{0xf0,0x41,0x35,0,0x24,0x20,tone};
+        apr[66] = 0xf7;
+        for (const auto& def : controls)
+            apr[7 + def.address] = def.choices ? (def.choices - 1) * def.stride + 1 : 105;
+        panel.receive(apr, sizeof apr);
+        panel.setPosition(0x22, 12);
+        assert(!panel.startManual(source)); // A partial panel must never send defaults.
+        for (const auto& def : controls)
+            if (!def.choices) panel.setPosition(def.address, def.address);
+        panel.invalidate(target);
+        assert(!panel.startManual(source)); // Missing selector states.
+        panel.receive(apr, sizeof apr);
+        assert(panel.nudge(0x22, 1)); // Relative edits cannot move the physical knob.
+        panel.move(0x2b, 32); // The LED already previews this queued selection.
+        assert(panel.startManual(source));
+        panel.selectTarget(target == Target::A ? Target::B : Target::A);
+        panel.setPosition(0x22, 99);
+        for (unsigned i = 0; i < controlCount; ++i) {
+            const auto& def = controls[i];
+            const auto& batch = panel.prepareEdits(i * 12);
+            const auto* msg = batch.messages[0];
+            const int expected = def.address == 0x2b ? 32 :
+                def.choices ? (def.choices - 1) * def.stride : def.address;
+            assert(batch.count == 1 && msg[6] == tone && msg[7] == def.address && msg[8] == expected);
+            panel.completeEdits(1);
+        }
+        assert(!panel.hasPending());
+        panel.selectTarget(Target::Both);
+        assert(!panel.startManual(source));
+    }
+}
+
 int main() {
+    physicalManual();
     PanelController panel;
     panel.resetLink(3);
     panel.move(0x22, 20);

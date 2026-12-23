@@ -86,11 +86,15 @@ public:
         const bool following = sign == direction_ && now - lastMove_ < 30 &&
                                (variation_ < step / 2 || activity > 56);
         const int distance = std::abs(raw - centre);
-        if (distance < step / 2 || (smooth_ - centre) * sign < 26) return position_;
+        const float travel = (smooth_ - centre) * sign;
+        if (distance < step / 2 || travel < 26) return position_;
 
         const int fast = static_cast<int>(smooth_ + 0.5f);
         int sample = fast;
-        if (!following && distance <= 3 * step) {
+        // Two noisy scans can push the median past three steps. Bypass the
+        // average only when the smoothed reading confirms a large move too.
+        const bool largeMove = distance > 3 * step && travel > 3 * step;
+        if (!following && !largeMove) {
             // Both estimates must agree on the direction. Keeping the wake
             // threshold below 32 counts allows a sustained one-step edit.
             if ((mean - centre) * sign < 27 || (mean - anchor_) * sign < 27)

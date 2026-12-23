@@ -1,0 +1,9 @@
+# Trial changes for the same 316 × 180 mm panel
+
+These are proposals only. Critique them independently. No extra keys or encoders.
+
+1. Show the named Patch view by default and use it in the hero drawing. Keep rack echo optional. See trial.png, left to right. The first screen replaces a load review, the middle appears after the rack confirms Tone B and its data arrives, the last is a separate example following a verified write of B to a different slot. While menus and messages are up EDIT TARGET is inactive. Back returns to the list. Edit destination stays independent of load destination. Could you tell what to do next? What wording or behaviour would you change?
+2. Keep one press to recall a highlighted Patch, reset editing to A. Add a visible warning in the browser that recalling replaces current edits. Keep confirmation for single Tone loads. No automatic saves. Document and demonstrate a complete save on the rack and later recall before release. Provide a keyboard or sequencer wiring example. No promise of panel Patch writing.
+3. Try a 5 second edit display with a visible cue while DATA can fine-tune. BACK dismisses immediately. Turning DATA on the home page does nothing. Consider 1.8 or 5 seconds in Setup only if needed. Compare that to indefinite hold.
+4. In Both, no pickup target. Once both values are known, the knob moves both relative to its starting point. Two stacked graphs show both values. In the current behaviour a sweep from 40/110 up 30 then down 30 returns to 40/97 because B hit 127. Alternative for discussion only: preserve both starting values as anchors. B waits at 127 while you wind back through the overshoot and finishes at 110. Which is preferable and why? Values given in raw MIDI units.
+5. Keep SHIFT reverse cycling and immediate forward on button down. Try clearer signage and compare one-handed forward cycling to two-handed reverse in playing position before adding another gesture.
